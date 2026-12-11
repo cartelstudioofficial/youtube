@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Astro Drift artwork">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17151D"/>
+      <stop offset="55%" stop-color="#1D1927"/>
+      <stop offset="100%" stop-color="#241E33"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.58" cy="0.45" r="0.7">
+      <stop offset="0%" stop-color="#8FB8FF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#7855C7" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#17151D" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#17151D" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <g><circle cx="528" cy="280.8" r="60" fill="none" stroke="#7855C7" stroke-opacity="0.40" stroke-width="1.5"/>
+<circle cx="528" cy="280.8" r="106" fill="none" stroke="#8FB8FF" stroke-opacity="0.35" stroke-width="1.5"/>
+<circle cx="528" cy="280.8" r="152" fill="none" stroke="#7855C7" stroke-opacity="0.30" stroke-width="1.5"/>
+<circle cx="528" cy="280.8" r="198" fill="none" stroke="#8FB8FF" stroke-opacity="0.25" stroke-width="1.5"/>
+<circle cx="528" cy="280.8" r="244" fill="none" stroke="#7855C7" stroke-opacity="0.20" stroke-width="1.5"/>
+<circle cx="528" cy="280.8" r="46" fill="#8FB8FF" opacity="0.5"/>
+<circle cx="512" cy="264.8" r="12" fill="#F6F3FA" opacity="0.35"/>
+<circle cx="455" cy="168" r="1.9" fill="#8FB8FF" opacity="0.43"/>
+<circle cx="436" cy="244" r="2.4" fill="#8FB8FF" opacity="0.45"/>
+<circle cx="777" cy="163" r="2.5" fill="#8FB8FF" opacity="0.63"/>
+<circle cx="723" cy="65" r="1.7" fill="#8FB8FF" opacity="0.62"/>
+<circle cx="412" cy="413" r="0.9" fill="#8FB8FF" opacity="0.28"/>
+<circle cx="635" cy="248" r="2.5" fill="#8FB8FF" opacity="0.59"/>
+<circle cx="500" cy="124" r="1.1" fill="#8FB8FF" opacity="0.19"/>
+<circle cx="407" cy="197" r="1.0" fill="#8FB8FF" opacity="0.48"/>
+<circle cx="455" cy="168" r="1.9" fill="#8FB8FF" opacity="0.43"/>
+<circle cx="436" cy="244" r="2.4" fill="#8FB8FF" opacity="0.45"/>
+<circle cx="777" cy="163" r="2.5" fill="#8FB8FF" opacity="0.63"/>
+<circle cx="723" cy="65" r="1.7" fill="#8FB8FF" opacity="0.62"/>
+<circle cx="412" cy="413" r="0.9" fill="#8FB8FF" opacity="0.28"/>
+<circle cx="635" cy="248" r="2.5" fill="#8FB8FF" opacity="0.59"/>
+<circle cx="500" cy="124" r="1.1" fill="#8FB8FF" opacity="0.19"/>
+<circle cx="407" cy="197" r="1.0" fill="#8FB8FF" opacity="0.48"/>
+<circle cx="455" cy="168" r="1.9" fill="#8FB8FF" opacity="0.43"/>
+<circle cx="436" cy="244" r="2.4" fill="#8FB8FF" opacity="0.45"/>
+<circle cx="777" cy="163" r="2.5" fill="#8FB8FF" opacity="0.63"/>
+<circle cx="723" cy="65" r="1.7" fill="#8FB8FF" opacity="0.62"/>
+<circle cx="412" cy="413" r="0.9" fill="#8FB8FF" opacity="0.28"/>
+<circle cx="635" cy="248" r="2.5" fill="#8FB8FF" opacity="0.59"/>
+<circle cx="500" cy="124" r="1.1" fill="#8FB8FF" opacity="0.19"/>
+<circle cx="407" cy="197" r="1.0" fill="#8FB8FF" opacity="0.48"/>
+<circle cx="455" cy="168" r="1.9" fill="#8FB8FF" opacity="0.43"/>
+<circle cx="436" cy="244" r="2.4" fill="#8FB8FF" opacity="0.45"/>
+<circle cx="777" cy="163" r="2.5" fill="#8FB8FF" opacity="0.63"/>
+<circle cx="723" cy="65" r="1.7" fill="#8FB8FF" opacity="0.62"/>
+<circle cx="412" cy="413" r="0.9" fill="#8FB8FF" opacity="0.28"/>
+<circle cx="635" cy="248" r="2.5" fill="#8FB8FF" opacity="0.59"/>
+<circle cx="500" cy="124" r="1.1" fill="#8FB8FF" opacity="0.19"/>
+<circle cx="407" cy="197" r="1.0" fill="#8FB8FF" opacity="0.48"/>
+<circle cx="455" cy="168" r="1.9" fill="#8FB8FF" opacity="0.43"/>
+<circle cx="436" cy="244" r="2.4" fill="#8FB8FF" opacity="0.45"/></g>
+  <g opacity="0.18" stroke="#8FB8FF" stroke-width="1">
+    <path d="M 0 539 L 960 539"/>
+    <path d="M 959 0 L 959 540"/>
+  </g>
+  
+</svg>

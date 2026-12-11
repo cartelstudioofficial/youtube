@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600" role="img" aria-label="Memory Grid artwork">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17151D"/>
+      <stop offset="55%" stop-color="#1D1927"/>
+      <stop offset="100%" stop-color="#241E33"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.72" cy="0.45" r="0.7">
+      <stop offset="0%" stop-color="#7ED9C3" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#7855C7" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#17151D" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#17151D" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="600" fill="url(#bg)"/>
+  <rect width="1600" height="600" fill="url(#glow)"/>
+  <g><rect x="1036" y="196" width="58" height="58" rx="12" fill="#7ED9C3" opacity="0.22"/>
+<rect x="1106" y="196" width="58" height="58" rx="12" fill="#7855C7" opacity="0.35"/>
+<rect x="1176" y="196" width="58" height="58" rx="12" fill="#7855C7" opacity="0.47"/>
+<circle cx="1205" cy="225" r="9" fill="#F6F3FA" opacity="0.25"/>
+<rect x="1246" y="196" width="58" height="58" rx="12" fill="#7ED9C3" opacity="0.21"/>
+<circle cx="1275" cy="225" r="9" fill="#F6F3FA" opacity="0.25"/>
+<rect x="1036" y="266" width="58" height="58" rx="12" fill="#7855C7" opacity="0.38"/>
+<circle cx="1065" cy="295" r="9" fill="#F6F3FA" opacity="0.25"/>
+<rect x="1106" y="266" width="58" height="58" rx="12" fill="#7855C7" opacity="0.20"/>
+<rect x="1176" y="266" width="58" height="58" rx="12" fill="#7ED9C3" opacity="0.30"/>
+<circle cx="1205" cy="295" r="9" fill="#F6F3FA" opacity="0.25"/>
+<rect x="1246" y="266" width="58" height="58" rx="12" fill="#7855C7" opacity="0.46"/>
+<rect x="1036" y="336" width="58" height="58" rx="12" fill="#7855C7" opacity="0.49"/>
+<rect x="1106" y="336" width="58" height="58" rx="12" fill="#7ED9C3" opacity="0.48"/>
+<rect x="1176" y="336" width="58" height="58" rx="12" fill="#7855C7" opacity="0.19"/>
+<circle cx="1205" cy="365" r="9" fill="#F6F3FA" opacity="0.25"/>
+<rect x="1246" y="336" width="58" height="58" rx="12" fill="#7855C7" opacity="0.42"/>
+<circle cx="1275" cy="365" r="9" fill="#F6F3FA" opacity="0.25"/>
+<rect x="1036" y="406" width="58" height="58" rx="12" fill="#7ED9C3" opacity="0.34"/>
+<rect x="1106" y="406" width="58" height="58" rx="12" fill="#7855C7" opacity="0.47"/>
+<rect x="1176" y="406" width="58" height="58" rx="12" fill="#7855C7" opacity="0.17"/>
+<circle cx="1205" cy="435" r="9" fill="#F6F3FA" opacity="0.25"/>
+<rect x="1246" y="406" width="58" height="58" rx="12" fill="#7ED9C3" opacity="0.45"/></g>
+  <g opacity="0.18" stroke="#7ED9C3" stroke-width="1">
+    <path d="M 0 599 L 1600 599"/>
+    <path d="M 1599 0 L 1599 600"/>
+  </g>
+  <rect width="1600" height="600" fill="url(#fade)"/>
+</svg>

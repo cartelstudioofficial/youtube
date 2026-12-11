@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600" role="img" aria-label="Blockfall artwork">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17151D"/>
+      <stop offset="55%" stop-color="#1D1927"/>
+      <stop offset="100%" stop-color="#241E33"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.72" cy="0.45" r="0.7">
+      <stop offset="0%" stop-color="#D6A6F5" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#7855C7" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#17151D" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#17151D" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="600" fill="url(#bg)"/>
+  <rect width="1600" height="600" fill="url(#glow)"/>
+  <g><rect x="972" y="142" width="54" height="54" rx="9" fill="#7ED9C3" opacity="0.25"/>
+<rect x="980" y="150" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1164" y="142" width="54" height="54" rx="9" fill="#7ED9C3" opacity="0.44"/>
+<rect x="1172" y="150" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1292" y="142" width="54" height="54" rx="9" fill="#7855C7" opacity="0.48"/>
+<rect x="1300" y="150" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1036" y="206" width="54" height="54" rx="9" fill="#F2C879" opacity="0.23"/>
+<rect x="1044" y="214" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1100" y="206" width="54" height="54" rx="9" fill="#F2C879" opacity="0.40"/>
+<rect x="1108" y="214" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1164" y="206" width="54" height="54" rx="9" fill="#F2C879" opacity="0.39"/>
+<rect x="1172" y="214" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1228" y="206" width="54" height="54" rx="9" fill="#F2C879" opacity="0.53"/>
+<rect x="1236" y="214" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1292" y="206" width="54" height="54" rx="9" fill="#D6A6F5" opacity="0.43"/>
+<rect x="1300" y="214" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="972" y="270" width="54" height="54" rx="9" fill="#D6A6F5" opacity="0.16"/>
+<rect x="980" y="278" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1036" y="270" width="54" height="54" rx="9" fill="#F2C879" opacity="0.61"/>
+<rect x="1044" y="278" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1292" y="270" width="54" height="54" rx="9" fill="#7ED9C3" opacity="0.44"/>
+<rect x="1300" y="278" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1036" y="334" width="54" height="54" rx="9" fill="#7855C7" opacity="0.48"/>
+<rect x="1044" y="342" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1164" y="334" width="54" height="54" rx="9" fill="#F2C879" opacity="0.23"/>
+<rect x="1172" y="342" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1228" y="334" width="54" height="54" rx="9" fill="#F2C879" opacity="0.40"/>
+<rect x="1236" y="342" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1292" y="334" width="54" height="54" rx="9" fill="#F2C879" opacity="0.39"/>
+<rect x="1300" y="342" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="972" y="398" width="54" height="54" rx="9" fill="#F2C879" opacity="0.53"/>
+<rect x="980" y="406" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1036" y="398" width="54" height="54" rx="9" fill="#D6A6F5" opacity="0.43"/>
+<rect x="1044" y="406" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1100" y="398" width="54" height="54" rx="9" fill="#D6A6F5" opacity="0.16"/>
+<rect x="1108" y="406" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/>
+<rect x="1164" y="398" width="54" height="54" rx="9" fill="#F2C879" opacity="0.61"/>
+<rect x="1172" y="406" width="38" height="5" rx="2" fill="#F6F3FA" opacity="0.14"/></g>
+  <g opacity="0.18" stroke="#D6A6F5" stroke-width="1">
+    <path d="M 0 599 L 1600 599"/>
+    <path d="M 1599 0 L 1599 600"/>
+  </g>
+  <rect width="1600" height="600" fill="url(#fade)"/>
+</svg>

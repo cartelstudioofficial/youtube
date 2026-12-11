@@ -1,0 +1,15 @@
+{
+  "name": "Paddle Duel",
+  "shortDescription": "Two paddles, one ball, first to seven. A local duel built for sharing a keyboard.",
+  "description": "Paddle Duel is a fast local-multiplayer take on the arcade classic. Player one uses W and S, player two uses the arrow keys, and both can drag their half of the screen on a touch display. The ball speeds up with every return, so the rallies get tense. First to seven points takes the match.",
+  "categorySlug": "arcade",
+  "playerMin": 2,
+  "playerMax": 2,
+  "devices": ["DESKTOP", "TABLET"],
+  "inputs": ["KEYBOARD", "TOUCH"],
+  "playModes": ["LOCAL_MULTIPLAYER"],
+  "aspectRatio": "900 / 520",
+  "entryFile": "index.html",
+  "featured": false,
+  "art": { "accent": "#F2C879", "accent2": "#7855C7", "motif": "paddles" }
+}

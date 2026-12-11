@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Memory Grid</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="hud">
+      <div>
+        <p class="eyebrow">MEMORY GRID</p>
+        <h1>Match every pair.</h1>
+      </div>
+      <div class="stats">
+        <div><span id="moves">0</span><small>MOVES</small></div>
+        <div><span id="pairs">0/8</span><small>PAIRS</small></div>
+        <div><span id="timer">0:00</span><small>TIME</small></div>
+      </div>
+    </header>
+    <div id="board" class="board" role="grid" aria-label="Memory card grid"></div>
+    <footer class="footer">
+      <button id="reset" class="reset">New round</button>
+      <p>Tap two cards. A matching pair stays revealed.</p>
+    </footer>
+    <div id="win" class="win hidden">
+      <div class="win-card">
+        <p class="eyebrow">GRID CLEARED</p>
+        <h2>Every pair found.</h2>
+        <p id="win-stats"></p>
+        <button id="again">Play again</button>
+      </div>
+    </div>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

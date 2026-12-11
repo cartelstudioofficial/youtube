@@ -1,0 +1,13 @@
+node_modules/
+.data/
+storage/
+web/dist/
+server/dist/
+fixtures/build/
+secrets/
+test-results/
+playwright-report/
+*.log
+.env
+.env.local
+.DS_Store

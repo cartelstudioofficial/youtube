@@ -1,0 +1,272 @@
+/*!
+ * Cartel Play Input Bridge v1
+ * Runs inside the isolated game origin. It converts platform touch/phone input into
+ * trusted-local keyboard and pointer events so any HTML5 build can be played with a
+ * phone, without changing the game source.
+ */
+(function () {
+  'use strict';
+
+  var params = new URLSearchParams(window.location.search);
+  var cpOrigin = params.get('cpOrigin') || '';
+  try {
+    if (!cpOrigin && document.referrer) cpOrigin = new URL(document.referrer).origin;
+  } catch (e) {
+    cpOrigin = '';
+  }
+  if (!cpOrigin || window.parent === window) return;
+
+  var held = new Set();
+  var pointerDown = false;
+  var pointerId = 9001;
+
+  var KEY_NAMES = {
+    Space: ' ',
+    Enter: 'Enter',
+    Escape: 'Escape',
+    Tab: 'Tab',
+    ArrowUp: 'ArrowUp',
+    ArrowDown: 'ArrowDown',
+    ArrowLeft: 'ArrowLeft',
+    ArrowRight: 'ArrowRight',
+    ShiftLeft: 'Shift',
+    ShiftRight: 'Shift',
+    ControlLeft: 'Control',
+    ControlRight: 'Control',
+  };
+
+  function keyName(code) {
+    if (KEY_NAMES[code]) return KEY_NAMES[code];
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (/^Numpad[0-9]$/.test(code)) return code.slice(6);
+    return code;
+  }
+
+  function eventTarget() {
+    var active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement && typeof active.dispatchEvent === 'function') {
+      return active;
+    }
+    return document.querySelector('canvas') || document.body || document.documentElement;
+  }
+
+  function fireKey(type, code, source) {
+    try {
+      var event = new KeyboardEvent(type, {
+        key: keyName(code),
+        code: code,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        view: window,
+      });
+      // Dispatch once on the most specific element. The event bubbles through
+      // document to window, so games listening at any of those levels see it once.
+      eventTarget().dispatchEvent(event);
+      return event;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function press(code) {
+    if (!code || held.has(code)) return;
+    held.add(code);
+    fireKey('keydown', code, 'press');
+  }
+
+  function release(code) {
+    if (!code || !held.has(code)) return;
+    held.delete(code);
+    fireKey('keyup', code, 'release');
+  }
+
+  function releaseAll() {
+    for (var code of Array.from(held)) release(code);
+  }
+
+  function move(x, y, map) {
+    var mapping = map || {};
+    var up = mapping.up || 'ArrowUp';
+    var down = mapping.down || 'ArrowDown';
+    var left = mapping.left || 'ArrowLeft';
+    var right = mapping.right || 'ArrowRight';
+    var dead = 0.32;
+    if (y < -dead) press(up);
+    else release(up);
+    if (y > dead) press(down);
+    else release(down);
+    if (x < -dead) press(left);
+    else release(left);
+    if (x > dead) press(right);
+    else release(right);
+  }
+
+  function pointerTarget(x, y) {
+    var canvas = document.querySelector('canvas');
+    var rect = (canvas && canvas.getBoundingClientRect()) || {
+      left: 0,
+      top: 0,
+      width: window.innerWidth,
+      height: window.innerHeight,
+    };
+    var clientX = rect.left + Math.max(0, Math.min(1, x)) * rect.width;
+    var clientY = rect.top + Math.max(0, Math.min(1, y)) * rect.height;
+    var target = document.elementFromPoint(clientX, clientY) || canvas || document.body;
+    return { target: target, clientX: clientX, clientY: clientY };
+  }
+
+  function pointer(eventType, x, y) {
+    var spot = pointerTarget(x, y);
+    if (!spot.target) return;
+    try {
+      var event = new PointerEvent(eventType, {
+        pointerId: pointerId,
+        pointerType: 'touch',
+        isPrimary: true,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        clientX: spot.clientX,
+        clientY: spot.clientY,
+        screenX: spot.clientX,
+        screenY: spot.clientY,
+        buttons: eventType === 'pointerup' ? 0 : 1,
+        pressure: eventType === 'pointerup' ? 0 : 0.5,
+      });
+      spot.target.dispatchEvent(event);
+      if (eventType === 'pointerdown') {
+        spot.target.dispatchEvent(
+          new MouseEvent('mousedown', {
+            bubbles: true,
+            cancelable: true,
+            clientX: spot.clientX,
+            clientY: spot.clientY,
+            buttons: 1,
+          }),
+        );
+        pointerDown = true;
+      }
+      if (eventType === 'pointerup') {
+        spot.target.dispatchEvent(
+          new MouseEvent('mouseup', {
+            bubbles: true,
+            cancelable: true,
+            clientX: spot.clientX,
+            clientY: spot.clientY,
+          }),
+        );
+        pointerDown = false;
+      }
+    } catch (err) {
+      /* PointerEvent can be unavailable in very old engines. */
+    }
+  }
+
+  function tap(x, y) {
+    var spot = pointerTarget(x, y);
+    if (!spot.target) return;
+    try {
+      spot.target.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          clientX: spot.clientX,
+          clientY: spot.clientY,
+        }),
+      );
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function wheel(deltaY) {
+    try {
+      var spot = pointerTarget(0.5, 0.5);
+      (spot.target || document.body).dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: deltaY,
+          deltaMode: 0,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function handle(input) {
+    if (!input || typeof input !== 'object') return;
+    var kind = String(input.kind || '');
+    if (kind === 'move') {
+      var x = Number(input.x);
+      var y = Number(input.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      move(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), input.map);
+      return;
+    }
+    if (kind === 'button') {
+      var id = String(input.id || '');
+      var keys = (input.keys && typeof input.keys === 'object' && input.keys) || {};
+      var code = String(keys[id] || input.code || '');
+      if (!code) return;
+      if (input.down) press(code);
+      else release(code);
+      return;
+    }
+    if (kind === 'key') {
+      var keyCode = String(input.code || '');
+      if (!keyCode) return;
+      if (input.down) press(keyCode);
+      else release(keyCode);
+      return;
+    }
+    if (kind === 'pointer') {
+      var px = Number(input.x);
+      var py = Number(input.y);
+      if (!Number.isFinite(px) || !Number.isFinite(py)) return;
+      var phase = String(input.phase || 'move');
+      if (phase === 'down') pointer('pointerdown', px, py);
+      else if (phase === 'up') pointer('pointerup', px, py);
+      else pointer('pointermove', px, py);
+      return;
+    }
+    if (kind === 'tap') {
+      var tx = Number(input.x);
+      var ty = Number(input.y);
+      if (Number.isFinite(tx) && Number.isFinite(ty)) tap(tx, ty);
+      return;
+    }
+    if (kind === 'wheel') {
+      var dy = Number(input.dy);
+      if (Number.isFinite(dy)) wheel(dy);
+      return;
+    }
+    if (kind === 'reset') releaseAll();
+  }
+
+  window.addEventListener('message', function (event) {
+    if (event.origin !== cpOrigin) return;
+    if (event.source !== window.parent) return;
+    var data = event.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'cp:virtual-input') handle(data.input || data);
+    if (data.type === 'cp:virtual-reset') releaseAll();
+  });
+
+  window.addEventListener('keyup', function () {
+    if (pointerDown) {
+      pointerDown = false;
+    }
+  });
+
+  // Announce the bridge is alive; the host can use this to enable controls only
+  // after the game origin has accepted the injected script.
+  try {
+    window.parent.postMessage({ type: 'cp:bridge-ready', source: 'cartel-game' }, cpOrigin);
+  } catch (err) {
+    /* ignore */
+  }
+})();

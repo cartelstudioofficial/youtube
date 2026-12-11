@@ -1,0 +1,15 @@
+{
+  "name": "Memory Grid",
+  "shortDescription": "Sixteen cards, eight pairs, one clean little memory test. Fewer moves is better.",
+  "description": "Memory Grid is a compact matching game with a restrained interface and a real timer. Flip two cards at a time, remember what you saw and clear all eight pairs. The move counter and clock make every round a small personal competition. Built entirely for pointer and touch input.",
+  "categorySlug": "puzzle",
+  "playerMin": 1,
+  "playerMax": 1,
+  "devices": ["DESKTOP", "TABLET", "MOBILE"],
+  "inputs": ["MOUSE", "TOUCH"],
+  "playModes": ["SOLO"],
+  "aspectRatio": "4 / 3",
+  "entryFile": "index.html",
+  "featured": false,
+  "art": { "accent": "#7ED9C3", "accent2": "#7855C7", "motif": "grid" }
+}

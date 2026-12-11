@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Arena Clash artwork">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17151D"/>
+      <stop offset="55%" stop-color="#1D1927"/>
+      <stop offset="100%" stop-color="#241E33"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.58" cy="0.45" r="0.7">
+      <stop offset="0%" stop-color="#D6A6F5" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#7855C7" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#17151D" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#17151D" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <g><circle cx="528" cy="280.8" r="46" fill="none" stroke="#D6A6F5" stroke-opacity="0.20" stroke-width="1.5"/>
+<circle cx="528" cy="280.8" r="92" fill="none" stroke="#F6F3FA" stroke-opacity="0.18" stroke-width="1.5"/>
+<circle cx="528" cy="280.8" r="138" fill="none" stroke="#D6A6F5" stroke-opacity="0.16" stroke-width="1.5"/>
+<circle cx="528" cy="280.8" r="184" fill="none" stroke="#F6F3FA" stroke-opacity="0.14" stroke-width="1.5"/>
+<circle cx="528" cy="280.8" r="230" fill="none" stroke="#D6A6F5" stroke-opacity="0.12" stroke-width="1.5"/>
+<circle cx="666" cy="339" r="20" fill="#B9A4ED" opacity="0.75"/>
+<circle cx="515" cy="430" r="20" fill="#F2C879" opacity="0.75"/>
+<circle cx="382" cy="315" r="20" fill="#7ED9C3" opacity="0.75"/>
+<circle cx="451" cy="152" r="20" fill="#F58F9A" opacity="0.75"/>
+<circle cx="626" cy="167" r="20" fill="#8FB8FF" opacity="0.75"/>
+<circle cx="420" cy="314" r="5" fill="#F2C879" opacity="0.6"/>
+<circle cx="421" cy="207" r="5" fill="#F2C879" opacity="0.6"/>
+<circle cx="613" cy="373" r="5" fill="#F2C879" opacity="0.6"/>
+<circle cx="502" cy="241" r="5" fill="#F2C879" opacity="0.6"/>
+<circle cx="596" cy="262" r="5" fill="#F2C879" opacity="0.6"/>
+<circle cx="640" cy="329" r="5" fill="#F2C879" opacity="0.6"/>
+<circle cx="504" cy="283" r="5" fill="#F2C879" opacity="0.6"/>
+<circle cx="528" cy="354" r="5" fill="#F2C879" opacity="0.6"/>
+<circle cx="614" cy="168" r="5" fill="#F2C879" opacity="0.6"/></g>
+  <g opacity="0.18" stroke="#D6A6F5" stroke-width="1">
+    <path d="M 0 539 L 960 539"/>
+    <path d="M 959 0 L 959 540"/>
+  </g>
+  
+</svg>

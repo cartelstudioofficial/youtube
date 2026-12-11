@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Snake Circuit artwork">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17151D"/>
+      <stop offset="55%" stop-color="#1D1927"/>
+      <stop offset="100%" stop-color="#241E33"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.58" cy="0.45" r="0.7">
+      <stop offset="0%" stop-color="#9BE37A" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#7855C7" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#17151D" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#17151D" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#glow)"/>
+  <g><rect x="288" y="380.8" width="24" height="24" rx="5" fill="#9BE37A" opacity="0.55"/>
+<rect x="314" y="380.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.54"/>
+<rect x="314" y="406.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.53"/>
+<rect x="314" y="432.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.51"/>
+<rect x="340" y="406.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.50"/>
+<rect x="366" y="380.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.49"/>
+<rect x="392" y="354.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.48"/>
+<rect x="418" y="328.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.47"/>
+<rect x="444" y="302.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.45"/>
+<rect x="470" y="276.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.44"/>
+<rect x="496" y="250.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.43"/>
+<rect x="522" y="224.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.42"/>
+<rect x="548" y="198.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.41"/>
+<rect x="574" y="172.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.39"/>
+<rect x="600" y="146.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.38"/>
+<rect x="626" y="120.80000000000001" width="24" height="24" rx="5" fill="#7855C7" opacity="0.37"/>
+<rect x="626" y="146.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.36"/>
+<rect x="626" y="172.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.35"/>
+<rect x="626" y="198.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.33"/>
+<rect x="626" y="224.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.32"/>
+<rect x="626" y="250.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.31"/>
+<rect x="652" y="250.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.30"/>
+<rect x="678" y="250.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.29"/>
+<rect x="704" y="250.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.27"/>
+<rect x="704" y="224.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.26"/>
+<rect x="730" y="224.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.25"/>
+<rect x="756" y="224.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.24"/>
+<rect x="782" y="224.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.23"/>
+<rect x="782" y="250.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.21"/>
+<rect x="782" y="276.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.20"/>
+<rect x="782" y="302.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.19"/>
+<rect x="782" y="328.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.18"/>
+<rect x="782" y="354.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.17"/>
+<rect x="782" y="380.8" width="24" height="24" rx="5" fill="#7855C7" opacity="0.15"/>
+<circle cx="718" cy="160.8" r="14" fill="#F2C879" opacity="0.8"/></g>
+  <g opacity="0.18" stroke="#9BE37A" stroke-width="1">
+    <path d="M 0 539 L 960 539"/>
+    <path d="M 959 0 L 959 540"/>
+  </g>
+  
+</svg>

@@ -1,0 +1,16 @@
+{
+  "name": "Echo Maze",
+  "shortDescription": "Collect three echoes in a shifting maze, then find the exit before your moves run out.",
+  "description": "Echo Maze generates a fresh labyrinth every level. Pick up all three echoes, then reach the golden exit. Every level adds a little more confidence and a little more pressure. Arrow keys and WASD work on desktop; swipe in any direction on touch. This build is used as the review-queue sample submission.",
+  "categorySlug": "puzzle",
+  "playerMin": 1,
+  "playerMax": 1,
+  "devices": ["DESKTOP", "TABLET", "MOBILE"],
+  "inputs": ["KEYBOARD", "TOUCH"],
+  "playModes": ["SOLO"],
+  "aspectRatio": "1 / 1",
+  "entryFile": "index.html",
+  "featured": false,
+  "submissionOnly": true,
+  "art": { "accent": "#7ED9C3", "accent2": "#7855C7", "motif": "maze" }
+}

@@ -1,0 +1,47 @@
+[build]
+  # Vite/React app build
+  command = "npm run build -w web"
+  # Output directory for the React app
+  publish = "web/dist"
+  # Function directory for serverless functions
+  functions = "server/dist/functions"
+
+[[redirects]]
+  # SPA routing: redirect all unmatched paths to /index.html
+  # This lets React Router handle client-side routing
+  from = "/*"
+  to = "/index.html"
+  status = 200
+  force = true
+
+[[plugins]]
+  # Netlify plugins (optional, can be added later)
+  # name = "netlify-plugin-ping"
+
+[context.production]
+  # Production-specific environment variables
+  VITE_FIREBASE_API_KEY = "${env:VITE_FIREBASE_API_KEY}"
+  VITE_FIREBASE_AUTH_DOMAIN = "${env:VITE_FIREBASE_AUTH_DOMAIN}"
+  VITE_FIREBASE_PROJECT_ID = "${env:VITE_FIREBASE_PROJECT_ID}"
+  VITE_FIREBASE_STORAGE_BUCKET = "${env:VITE_FIREBASE_STORAGE_BUCKET}"
+  VITE_FIREBASE_MESSAGING_SENDER_ID = "${env:VITE_FIREBASE_MESSAGING_SENDER_ID}"
+  VITE_FIREBASE_APP_ID = "${env:VITE_FIREBASE_APP_ID}"
+  VITE_FIREBASE_MEASUREMENT_ID = "${env:VITE_FIREBASE_MEASUREMENT_ID}"
+
+[context.deploy-preview]
+  VITE_FIREBASE_API_KEY = "${env:VITE_FIREBASE_API_KEY}"
+  VITE_FIREBASE_AUTH_DOMAIN = "${env:VITE_FIREBASE_AUTH_DOMAIN}"
+  VITE_FIREBASE_PROJECT_ID = "${env:VITE_FIREBASE_PROJECT_ID}"
+  VITE_FIREBASE_STORAGE_BUCKET = "${env:VITE_FIREBASE_STORAGE_BUCKET}"
+  VITE_FIREBASE_MESSAGING_SENDER_ID = "${env:VITE_FIREBASE_MESSAGING_SENDER_ID}"
+  VITE_FIREBASE_APP_ID = "${env:VITE_FIREBASE_APP_ID}"
+  VITE_FIREBASE_MEASUREMENT_ID = "${env:VITE_FIREBASE_MEASUREMENT_ID}"
+
+[context.branch-deploy]
+  VITE_FIREBASE_API_KEY = "${env:VITE_FIREBASE_API_KEY}"
+  VITE_FIREBASE_AUTH_DOMAIN = "${env:VITE_FIREBASE_AUTH_DOMAIN}"
+  VITE_FIREBASE_PROJECT_ID = "${env:VITE_FIREBASE_PROJECT_ID}"
+  VITE_FIREBASE_STORAGE_BUCKET = "${env:VITE_FIREBASE_STORAGE_BUCKET}"
+  VITE_FIREBASE_MESSAGING_SENDER_ID = "${env:VITE_FIREBASE_MESSAGING_SENDER_ID}"
+  VITE_FIREBASE_APP_ID = "${env:VITE_FIREBASE_APP_ID}"
+  VITE_FIREBASE_MEASUREMENT_ID = "${env:VITE_FIREBASE_MEASUREMENT_ID}"

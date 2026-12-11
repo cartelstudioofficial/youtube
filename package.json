@@ -1,0 +1,28 @@
+{
+  "name": "cartel-play",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CARTEL PLAY - browser gaming platform by Cartel Studio",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c magenta,cyan \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w server && npm run build -w web",
+    "start": "npm run start -w server",
+    "seed": "npm run seed -w server",
+    "fixtures": "node scripts/build-fixtures.mjs",
+    "test:e2e": "node scripts/build-test-assets.mjs && playwright test",
+    "test:assets": "node scripts/build-test-assets.mjs",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "concurrently": "^9.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true
+  }
+}

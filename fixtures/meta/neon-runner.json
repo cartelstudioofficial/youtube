@@ -1,0 +1,15 @@
+{
+  "name": "Neon Runner",
+  "shortDescription": "A one-button sprint through a violet city that never ends. Jump, survive, beat your best.",
+  "description": "Neon Runner is a fast, readable endless runner built for quick sessions. Tap or press space to clear glowing barriers while the skyline accelerates around you. The further you run the faster it gets, and every run ends with a score worth chasing. Works with a keyboard on desktop and a single thumb on mobile.",
+  "categorySlug": "action",
+  "playerMin": 1,
+  "playerMax": 1,
+  "devices": ["DESKTOP", "TABLET", "MOBILE"],
+  "inputs": ["KEYBOARD", "TOUCH"],
+  "playModes": ["SOLO"],
+  "aspectRatio": "16 / 9",
+  "entryFile": "index.html",
+  "featured": true,
+  "art": { "accent": "#B9A4ED", "accent2": "#7855C7", "motif": "runner" }
+}

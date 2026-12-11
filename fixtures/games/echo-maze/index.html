@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Echo Maze</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <p class="eyebrow">ECHO MAZE</p>
+        <h1>Find the echoes, then the exit.</h1>
+      </div>
+      <div class="hud">
+        <div><span id="level">1</span><small>LEVEL</small></div>
+        <div><span id="shards">0/3</span><small>ECHOES</small></div>
+        <div><span id="moves">0</span><small>MOVES</small></div>
+      </div>
+    </header>
+    <canvas id="game" width="600" height="600" aria-label="Echo Maze puzzle game"></canvas>
+    <p class="hint">ARROWS / WASD TO MOVE · SWIPE ON TOUCH</p>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600" role="img" aria-label="Neon Runner artwork">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17151D"/>
+      <stop offset="55%" stop-color="#1D1927"/>
+      <stop offset="100%" stop-color="#241E33"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.72" cy="0.45" r="0.7">
+      <stop offset="0%" stop-color="#B9A4ED" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#7855C7" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#17151D" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#17151D" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#17151D" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="600" fill="url(#bg)"/>
+  <rect width="1600" height="600" fill="url(#glow)"/>
+  <g><rect x="1088.7058823529412" y="103" width="63" height="3.0" rx="2" fill="#B9A4ED" opacity="0.08"/>
+<rect x="866.9019607843137" y="410" width="285" height="1.4" rx="2" fill="#B9A4ED" opacity="0.10"/>
+<rect x="1065.6470588235295" y="248" width="86" height="1.0" rx="2" fill="#B9A4ED" opacity="0.12"/>
+<rect x="967.921568627451" y="423" width="184" height="1.5" rx="2" fill="#B9A4ED" opacity="0.24"/>
+<rect x="998.6666666666667" y="363" width="153" height="1.0" rx="2" fill="#B9A4ED" opacity="0.20"/>
+<rect x="975.6078431372549" y="446" width="176" height="1.4" rx="2" fill="#B9A4ED" opacity="0.17"/>
+<rect x="888.8627450980392" y="173" width="263" height="2.9" rx="2" fill="#B9A4ED" opacity="0.22"/>
+<rect x="854.8235294117646" y="254" width="297" height="1.5" rx="2" fill="#B9A4ED" opacity="0.16"/>
+<rect x="1088.7058823529412" y="103" width="63" height="3.0" rx="2" fill="#B9A4ED" opacity="0.08"/>
+<rect x="866.9019607843137" y="410" width="285" height="1.4" rx="2" fill="#B9A4ED" opacity="0.10"/>
+<rect x="1065.6470588235295" y="248" width="86" height="1.0" rx="2" fill="#B9A4ED" opacity="0.12"/>
+<rect x="967.921568627451" y="423" width="184" height="1.5" rx="2" fill="#B9A4ED" opacity="0.24"/>
+<rect x="998.6666666666667" y="363" width="153" height="1.0" rx="2" fill="#B9A4ED" opacity="0.20"/>
+<rect x="975.6078431372549" y="446" width="176" height="1.4" rx="2" fill="#B9A4ED" opacity="0.17"/>
+<circle cx="1152" cy="272" r="120" fill="none" stroke="#B9A4ED" stroke-opacity="0.35" stroke-width="2"/>
+<circle cx="1152" cy="272" r="70" fill="#7855C7" opacity="0.25"/>
+<rect x="1272" y="342" width="46" height="46" rx="8" fill="#B9A4ED" opacity="0.55"/>
+<rect x="1342" y="302" width="26" height="86" rx="6" fill="#7855C7" opacity="0.65"/></g>
+  <g opacity="0.18" stroke="#B9A4ED" stroke-width="1">
+    <path d="M 0 599 L 1600 599"/>
+    <path d="M 1599 0 L 1599 600"/>
+  </g>
+  <rect width="1600" height="600" fill="url(#fade)"/>
+</svg>

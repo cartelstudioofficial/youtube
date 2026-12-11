@@ -1,0 +1,22 @@
+{
+  "name": "Arena Clash",
+  "shortDescription": "A big-screen party arena for 2-8 players. Phones are the controllers, orbs are the points.",
+  "description": "Arena Clash puts everyone in one small arena with one simple job: collect more glowing orbs than your friends. Scan the room QR code, join from a phone and use the virtual stick to move. The dash button shoves nearby rivals across the ring. Matches run for seventy-five seconds and the scoreboard settles the argument. The game runs on the big screen; phones only send input.",
+  "categorySlug": "action",
+  "playerMin": 2,
+  "playerMax": 8,
+  "devices": ["DESKTOP", "TABLET"],
+  "inputs": ["GAME_CONTROLLER", "KEYBOARD"],
+  "playModes": ["BIG_SCREEN", "SOLO"],
+  "aspectRatio": "16 / 9",
+  "entryFile": "index.html",
+  "featured": true,
+  "controllerConfig": {
+    "version": 1,
+    "layout": "joystick",
+    "accent": "#B9A4ED",
+    "buttons": [{ "id": "a", "label": "A" }],
+    "hints": "Move with the stick. Tap A to dash and shove nearby rivals."
+  },
+  "art": { "accent": "#D6A6F5", "accent2": "#7855C7", "motif": "arena" }
+}
