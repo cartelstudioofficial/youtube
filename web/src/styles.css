@@ -4111,6 +4111,11 @@ p {
   transform-origin: 100% 100%;
 }
 
+.cp-stick-base.is-active {
+  border-color: rgba(53, 230, 255, 0.9);
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.55), 0 0 22px rgba(53, 230, 255, 0.45), 0 8px 18px rgba(0, 0, 0, 0.4);
+}
+
 .cp-button {
   position: absolute;
   display: flex;
@@ -4970,6 +4975,95 @@ body.remote-body {
   .remote-immersive {
     display: block;
   }
+}
+
+/* Immersive controller: the pad owns the screen, with a single exit cross. */
+.remote-page.is-immersive {
+  padding: 0;
+}
+
+.remote-page.is-immersive .remote-head,
+.remote-page.is-immersive .remote-toolbar,
+.remote-page.is-immersive .remote-code-strip,
+.remote-page.is-immersive .remote-immersive,
+.remote-page.is-immersive .remote-game-top,
+.remote-page.is-immersive .remote-game-foot {
+  display: none;
+}
+
+.remote-page.is-immersive .remote-game,
+.remote-page.is-immersive .remote-pad {
+  padding: 0;
+  gap: 0;
+}
+
+.remote-page.is-immersive .cp-pad-shell {
+  border-radius: 0;
+}
+
+.remote-page.is-immersive .remote-pad-actions {
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+}
+
+.remote-exit-immersive {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 8, 16, 0.55);
+  color: #f4f2fa;
+  backdrop-filter: blur(6px);
+}
+
+.remote-immersive-controls {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  z-index: 50;
+  display: flex;
+  gap: 8px;
+}
+
+/* Live player count in the site header. */
+.online-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.online-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px rgba(126, 217, 195, 0.16);
+  animation: online-pulse 2.4s ease-in-out infinite;
+}
+
+.online-badge-label {
+  margin-left: -2px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+@keyframes online-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@media (max-width: 720px) {
+  .online-badge-label { display: none; }
 }
 
 .remote-code-strip {

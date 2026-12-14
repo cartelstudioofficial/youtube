@@ -49,6 +49,17 @@ export function notifyUser(userId: string, payload: unknown): void {
   for (const ws of sockets) sendJson(ws, payload);
 }
 
+/** Counts the people connected right now: signed-in users plus guest phones. */
+export function onlineStats(): { players: number; signedIn: number; guests: number } {
+  const users = new Set<string>();
+  let guests = 0;
+  for (const meta of clients.values()) {
+    if (meta.userId) users.add(meta.userId);
+    else if (meta.role === 'console-phone' || meta.role === 'player') guests += 1;
+  }
+  return { players: users.size + guests, signedIn: users.size, guests };
+}
+
 function registerUserSocket(userId: string, ws: WebSocket): void {
   let set = userClients.get(userId);
   if (!set) {

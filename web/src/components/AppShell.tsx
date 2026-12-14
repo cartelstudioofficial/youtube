@@ -5,6 +5,7 @@ import { AmbientBackground } from './AmbientBackground';
 import { Logo } from './Logo';
 import { Icon } from './Icons';
 import { NotificationBell } from './NotificationBell';
+import { OnlineBadge } from './OnlineBadge';
 
 function AccountMenu() {
   const { user, logout } = useAuth();
@@ -144,6 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </form>
           <div className="header-actions">
+            <OnlineBadge />
             <Link to="/developer" className="btn btn-secondary btn-sm desktop-only">
               Submit a game
             </Link>

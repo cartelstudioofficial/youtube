@@ -520,6 +520,7 @@ function PadStick({
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const [knob, setKnob] = useState<Vector>(ZERO);
+  const [engaged, setEngaged] = useState(false);
 
   const updateFromEvent = (event: React.PointerEvent<HTMLDivElement>) => {
     const rect = areaRef.current?.getBoundingClientRect();
@@ -542,6 +543,7 @@ function PadStick({
     event.preventDefault();
     if (!areaRef.current) return;
     active.current = event.pointerId;
+    setEngaged(true);
     try {
       areaRef.current.setPointerCapture(event.pointerId);
     } catch {
@@ -550,9 +552,9 @@ function PadStick({
     updateFromEvent(event);
     onChangeRef.current(latest.current);
     if (timer.current) window.clearInterval(timer.current);
-    if (axis === 'move') {
-      timer.current = window.setInterval(() => onChangeRef.current(latest.current), 45);
-    }
+    // Both axes repeat while held: movement keeps walking and the camera keeps
+    // turning without needing a new pointermove for every tick.
+    timer.current = window.setInterval(() => onChangeRef.current(latest.current), 45);
   };
 
   const move = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -567,6 +569,7 @@ function PadStick({
     active.current = null;
     latest.current = ZERO;
     setKnob(ZERO);
+    setEngaged(false);
     if (timer.current) {
       window.clearInterval(timer.current);
       timer.current = null;
@@ -585,7 +588,7 @@ function PadStick({
   return (
     <div
       ref={areaRef}
-      className={`cp-stick-base ${className}`}
+      className={`cp-stick-base ${className} ${engaged ? 'is-active' : ''}`}
       role="application"
       aria-label={label}
       data-hud-id={hudId}

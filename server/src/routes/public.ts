@@ -7,7 +7,8 @@ import { ApiError, asyncHandler, cleanText, getSettings, parseBody, rateLimit } 
 import { getCategoriesWithCounts, getGameBySlug, getHomeSections, listGames, recordPlaySession } from '../services/catalogue.js';
 import { createRoom, endRoomByCode, getRoomInfo, joinRoom } from '../lib/rooms.js';
 import { gameOriginFor, publicOriginFor } from '../lib/origins.js';
-import { createConsoleSession, endConsoleByCode, getConsoleInfo, joinConsole } from '../lib/console.js';
+import { createConsoleSession, endConsoleByCode, getConsoleInfo, joinConsole, consoleStats } from '../lib/console.js';
+import { onlineStats } from '../lib/realtime.js';
 import { notifyAdmins, pushNotification } from '../services/notifications.js';
 
 const router = Router();
@@ -16,6 +17,11 @@ router.get('/health', asyncHandler(async (_req, res) => {
   const db = await getDb();
   await db.query('SELECT 1');
   res.json({ ok: true, service: 'cartel-play', time: new Date().toISOString() });
+}));
+
+// Live player count for the header badge and the console hub.
+router.get('/presence', asyncHandler(async (_req, res) => {
+  res.json({ ...onlineStats(), consoles: consoleStats(), at: new Date().toISOString() });
 }));
 
 router.get('/config', asyncHandler(async (_req, res) => {

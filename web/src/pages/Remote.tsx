@@ -68,6 +68,7 @@ export function Remote() {
   const [joinError, setJoinError] = useState('');
   const [forcePad, setForcePad] = useState(false);
   const [immersive, setImmersive] = useState(false);
+  const [fsActive, setFsActive] = useState(false);
   const [prefs, setPrefs] = useState<ControllerPrefs>(() => loadControllerPrefs());
   const [tuning, setTuning] = useState(false);
   const [hudEditing, setHudEditing] = useState(false);
@@ -246,17 +247,30 @@ export function Remote() {
   }, [identity?.token, normalizedCode]);
 
   async function enableImmersive() {
+    // Full-bleed first: phones in a browser chrome still get the whole pad even
+    // when the Fullscreen API is refused (iOS Safari).
+    setImmersive(true);
     try {
       if (!document.fullscreenElement) {
         await document.documentElement.requestFullscreen?.();
       }
       const orientation = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
       await orientation?.lock?.('landscape')?.catch(() => undefined);
-      setImmersive(Boolean(document.fullscreenElement));
     } catch {
       /* orientation/fullscreen are optional */
     }
   }
+
+  function exitImmersive() {
+    setImmersive(false);
+    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+  }
+
+  useEffect(() => {
+    const onChange = () => setFsActive(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
 
   const leave = () => {
     try {
@@ -277,6 +291,7 @@ export function Remote() {
   const players = useMemo(() => (session?.phones ?? []).filter((phone) => phone.connected), [session]);
   const codeLetters = normalizedCode.split('');
   const gameName = context?.game?.name ?? 'Cartel Play';
+  const immersiveView = immersive || fsActive;
 
   if (!normalizedCode) {
     return (
@@ -400,9 +415,19 @@ export function Remote() {
 
   return (
     <div
-      className={`remote-page ${gameActive ? 'is-game' : 'is-pad'}`}
+      className={`remote-page ${gameActive ? 'is-game' : 'is-pad'} ${immersiveView ? 'is-immersive' : ''}`}
       style={controllerPrefStyle(prefs) as React.CSSProperties}
     >
+      {immersiveView ? (
+        <div className="remote-immersive-controls">
+          <button type="button" className="remote-exit-immersive" aria-label="Customize controller" onClick={() => setTuning(true)}>
+            <Icon name="settings" size={17} />
+          </button>
+          <button type="button" className="remote-exit-immersive" aria-label="Exit fullscreen controller" onClick={exitImmersive}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+      ) : null}
       <header className="remote-head">
         <div className="remote-head-title">
           <span className="remote-live-dot" />
@@ -505,7 +530,7 @@ export function Remote() {
         </button>
       </footer>
 
-      {!immersive && !document.fullscreenElement ? (
+      {!immersiveView && !document.fullscreenElement ? (
         <button type="button" className="remote-immersive" onClick={() => void enableImmersive()}>
           Rotate to landscape for the best controls
         </button>
