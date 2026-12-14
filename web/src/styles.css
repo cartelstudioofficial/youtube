@@ -4649,6 +4649,7 @@ body.remote-body {
   bottom: calc(76px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 6;
+  display: none;
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid rgba(242, 200, 121, 0.4);
@@ -4657,6 +4658,14 @@ body.remote-body {
   font-size: 10.5px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* Only phones held upright need the rotate nudge; on a tablet or landscape
+   screen it would sit on top of the Click button. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .remote-immersive {
+    display: block;
+  }
 }
 
 .remote-code-strip {
