@@ -12,15 +12,16 @@ interface TouchGamepadProps {
   onInput: (input: GamepadInput) => void;
   accent?: string;
   compact?: boolean;
+  haptics?: boolean;
 }
 
-export function TouchGamepad({ controls, onInput, accent, compact }: TouchGamepadProps) {
+export function TouchGamepad({ controls, onInput, accent, compact, haptics }: TouchGamepadProps) {
   if (controls.layout === 'gamepad') {
     const labels: Partial<Record<GamepadButtonId, string>> = {};
     for (const button of controls.buttons) {
       labels[button.id as GamepadButtonId] = button.label;
     }
-    return <FullGamepad onInput={onInput} labels={labels} captions={controls.padCaptions} accent={accent} compact={compact} />;
+    return <FullGamepad onInput={onInput} labels={labels} captions={controls.padCaptions} accent={accent} compact={compact} haptics={haptics} />;
   }
   return (
     <div

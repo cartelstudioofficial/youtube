@@ -6,6 +6,8 @@ import { controlsForSlug } from '../lib/controls';
 import { Icon } from '../components/Icons';
 import { Logo } from '../components/Logo';
 import { FullGamepad, type GamepadButtonId } from '../components/FullGamepad';
+import { ControllerTune } from '../components/ControllerTune';
+import { controllerPrefStyle, loadControllerPrefs, saveControllerPrefs, type ControllerPrefs } from '../lib/controllerPrefs';
 import { useToast } from '../context/ToastContext';
 import { ErrorState } from '../components/Skeleton';
 
@@ -82,6 +84,8 @@ export function Controller() {
   const [joinError, setJoinError] = useState('');
   const [status, setStatus] = useState<'idle' | 'connecting' | 'waiting' | 'live' | 'closed' | 'error'>('idle');
   const [closedReason, setClosedReason] = useState('');
+  const [prefs, setPrefs] = useState<ControllerPrefs>(() => loadControllerPrefs());
+  const [tuning, setTuning] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const closedByUs = useRef(false);
   const retryRef = useRef(0);
@@ -356,6 +360,11 @@ export function Controller() {
 
   const gameControls = controlsForSlug(room?.game.slug ?? roomInfo?.game.slug);
 
+  const updatePrefs = (next: ControllerPrefs) => {
+    setPrefs(next);
+    saveControllerPrefs(next);
+  };
+
   if (!normalizedCode) {
     return <JoinScreen codeInput={codeInput} setCodeInput={setCodeInput} />;
   }
@@ -447,7 +456,7 @@ export function Controller() {
   }
 
   return (
-    <div className="controller-page">
+    <div className="controller-page" style={controllerPrefStyle(prefs) as React.CSSProperties}>
       <div className="controller-head">
         <div className="controller-game">
           <strong>{gameName || room?.game.name || 'Cartel Play'}</strong>
@@ -468,6 +477,9 @@ export function Controller() {
             />
             {status === 'connecting' ? 'Connecting' : started ? 'Live' : 'Lobby'}
           </span>
+          <button type="button" className="icon-btn" aria-label="Customize controller" onClick={() => setTuning(true)} style={{ width: 32, height: 32 }}>
+            <Icon name="settings" size={16} />
+          </button>
           <button type="button" className="icon-btn" aria-label="Fullscreen" onClick={() => void enterFullscreen()} style={{ width: 32, height: 32 }}>
             <Icon name="fullscreen" size={16} />
           </button>
@@ -531,6 +543,7 @@ export function Controller() {
             onInput={sendInput}
             accent={config.accent}
             captions={gameControls?.padCaptions}
+            haptics={prefs.haptics}
             labels={
               Object.fromEntries(config.buttons.map((button) => [button.id, button.label])) as Partial<
                 Record<GamepadButtonId, string>
@@ -580,6 +593,8 @@ export function Controller() {
           </div>
         </div>
       )}
+
+      <ControllerTune open={tuning} prefs={prefs} onChange={updatePrefs} onClose={() => setTuning(false)} />
     </div>
   );
 }

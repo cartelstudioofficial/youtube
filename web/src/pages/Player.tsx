@@ -59,6 +59,7 @@ export function Player() {
   const [consoleAutoStarted, setConsoleAutoStarted] = useState(false);
   const [winner, setWinner] = useState<{ slot: number; lap: number | null } | null>(null);
   const [splitLoaded, setSplitLoaded] = useState<Record<number, boolean>>({});
+  const [splitLatch, setSplitLatch] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const splitFrames = useRef<Map<number, HTMLIFrameElement>>(new Map());
   const splitRef = useRef(false);
@@ -82,12 +83,24 @@ export function Player() {
   // A two-phone race needs two independent copies of the game, one per side.
   // Games that already draw both players in one view (paddle duel, arena clash)
   // do not set splitPlayers and keep the single display.
-  const splitMode =
+  const wantsSplit =
     Boolean(session) &&
     playMode === 'console' &&
     Boolean(controls.splitPlayers) &&
     connectedPhones.length >= 2;
+  // Stay in split layout for the rest of the match even if a phone sleeps, so
+  // neither player's running game is thrown away mid-race.
+  const splitMode = wantsSplit || (splitLatch && Boolean(session) && playMode === 'console' && Boolean(controls.splitPlayers));
   splitRef.current = splitMode;
+  useEffect(() => {
+    if (wantsSplit) setSplitLatch(true);
+  }, [wantsSplit]);
+  useEffect(() => {
+    setSplitLatch(false);
+    setSplitLoaded({});
+    splitStarted.current = false;
+    setWinner(null);
+  }, [session?.playSessionId]);
   const phoneName = (slot: number) =>
     connectedPhones.find((phone) => phone.slot === slot)?.nickname ?? `Player ${slot}`;
 

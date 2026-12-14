@@ -41,6 +41,8 @@ interface FullGamepadProps {
   compact?: boolean;
   className?: string;
   showHint?: string;
+  /** Vibration feedback; users can switch it off from the controller settings. */
+  haptics?: boolean;
 }
 
 interface Vector {
@@ -59,7 +61,7 @@ function clamp(value: number): number {
  * Left stick and D-pad drive movement, the right stick drives look/camera,
  * and every labelled button maps to a keyboard code through the game presets.
  */
-export function FullGamepad({ onInput, labels, captions, accent, compact, className, showHint }: FullGamepadProps) {
+export function FullGamepad({ onInput, labels, captions, accent, compact, className, showHint, haptics = true }: FullGamepadProps) {
   const stickMove = useRef<Vector>(ZERO);
   const dpadMove = useRef<Vector>(ZERO);
   const dpadPressed = useRef<Set<string>>(new Set());
@@ -98,10 +100,10 @@ export function FullGamepad({ onInput, labels, captions, accent, compact, classN
       style={accent ? ({ '--cp-pad-accent': accent } as React.CSSProperties) : undefined}
     >
       <div className="cp-pad-shell">
-        <PadButton id="lt" label={label('lt')} className="cp-key lt" onInput={onInput} />
-        <PadButton id="lb" label={label('lb')} className="cp-key lb" onInput={onInput} />
-        <PadButton id="rt" label={label('rt')} className="cp-key rt" onInput={onInput} />
-        <PadButton id="rb" label={label('rb')} className="cp-key rb" onInput={onInput} />
+        <PadButton id="lt" label={label('lt')} className="cp-key lt" onInput={onInput} haptics={haptics} />
+        <PadButton id="lb" label={label('lb')} className="cp-key lb" onInput={onInput} haptics={haptics} />
+        <PadButton id="rt" label={label('rt')} className="cp-key rt" onInput={onInput} haptics={haptics} />
+        <PadButton id="rb" label={label('rb')} className="cp-key rb" onInput={onInput} haptics={haptics} />
 
         <div className="cp-dpad" aria-label="Direction pad">
           {(['up', 'left', 'right', 'down'] as const).map((direction) => (
@@ -114,7 +116,7 @@ export function FullGamepad({ onInput, labels, captions, accent, compact, classN
                 event.preventDefault();
                 event.currentTarget.setPointerCapture(event.pointerId);
                 setDpad(direction, true);
-                navigator.vibrate?.(6);
+                if (haptics) navigator.vibrate?.(6);
               }}
               onPointerUp={() => setDpad(direction, false)}
               onPointerCancel={() => setDpad(direction, false)}
@@ -124,15 +126,15 @@ export function FullGamepad({ onInput, labels, captions, accent, compact, classN
           ))}
         </div>
 
-        <PadButton id="guide" label={label('guide')} className="cp-key guide" onInput={onInput} />
-        <PadButton id="back" label={label('back')} className="cp-key back" onInput={onInput} />
-        <PadButton id="start" label={label('start')} className="cp-key start" onInput={onInput} />
+        <PadButton id="guide" label={label('guide')} className="cp-key guide" onInput={onInput} haptics={haptics} />
+        <PadButton id="back" label={label('back')} className="cp-key back" onInput={onInput} haptics={haptics} />
+        <PadButton id="start" label={label('start')} className="cp-key start" onInput={onInput} haptics={haptics} />
 
         <div className="cp-face" aria-label="Action buttons">
-          <PadButton id="y" label={label('y')} caption={captions?.y} className="cp-key face y" onInput={onInput} />
-          <PadButton id="x" label={label('x')} caption={captions?.x} className="cp-key face x" onInput={onInput} />
-          <PadButton id="b" label={label('b')} caption={captions?.b} className="cp-key face b" onInput={onInput} />
-          <PadButton id="a" label={label('a')} caption={captions?.a} className="cp-key face a" onInput={onInput} />
+          <PadButton id="y" label={label('y')} caption={captions?.y} className="cp-key face y" onInput={onInput} haptics={haptics} />
+          <PadButton id="x" label={label('x')} caption={captions?.x} className="cp-key face x" onInput={onInput} haptics={haptics} />
+          <PadButton id="b" label={label('b')} caption={captions?.b} className="cp-key face b" onInput={onInput} haptics={haptics} />
+          <PadButton id="a" label={label('a')} caption={captions?.a} className="cp-key face a" onInput={onInput} haptics={haptics} />
         </div>
 
         <PadStick
@@ -140,11 +142,13 @@ export function FullGamepad({ onInput, labels, captions, accent, compact, classN
           label="Movement stick"
           className="cp-stick left"
           onChange={setStickMove}
+          haptics={haptics}
         />
         <PadStick
           axis="look"
           label="Camera stick"
           className="cp-stick right"
+          haptics={haptics}
           onChange={(vector) => {
             const magnitude = Math.hypot(vector.x, vector.y);
             onInput({ kind: 'look', x: magnitude < 0.18 ? 0 : vector.x, y: magnitude < 0.18 ? 0 : vector.y });
@@ -162,12 +166,14 @@ function PadButton({
   caption,
   className,
   onInput,
+  haptics = true,
 }: {
   id: GamepadButtonId;
   label: string;
   caption?: string;
   className: string;
   onInput: (input: PadInput) => void;
+  haptics?: boolean;
 }) {
   const [pressed, setPressed] = useState(false);
   const release = () => {
@@ -188,7 +194,7 @@ function PadButton({
           /* synthetic pointers and older engines cannot capture */
         }
         setPressed(true);
-        navigator.vibrate?.(10);
+        if (haptics) navigator.vibrate?.(10);
         onInput({ kind: 'button', id, down: true });
       }}
       onPointerUp={release}
@@ -207,11 +213,13 @@ function PadStick({
   label,
   className,
   onChange,
+  haptics = true,
 }: {
   axis: 'move' | 'look';
   label: string;
   className: string;
   onChange: (vector: Vector) => void;
+  haptics?: boolean;
 }) {
   const areaRef = useRef<HTMLDivElement>(null);
   const active = useRef<number | null>(null);
@@ -272,7 +280,7 @@ function PadStick({
       timer.current = null;
     }
     onChangeRef.current(ZERO);
-    navigator.vibrate?.(8);
+    if (haptics) navigator.vibrate?.(8);
   };
 
   useEffect(

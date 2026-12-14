@@ -3,7 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { ConsoleContextState, ConsoleSessionInfo, ConsoleJoinResult } from '../lib/types';
 import { TouchGamepad, type GamepadInput } from '../components/TouchGamepad';
+import { ControllerTune } from '../components/ControllerTune';
 import { controlsForSlug } from '../lib/controls';
+import {
+  controllerPrefStyle,
+  loadControllerPrefs,
+  saveControllerPrefs,
+  type ControllerPrefs,
+} from '../lib/controllerPrefs';
 import { Icon } from '../components/Icons';
 import { Logo } from '../components/Logo';
 
@@ -61,6 +68,8 @@ export function Remote() {
   const [joinError, setJoinError] = useState('');
   const [forcePad, setForcePad] = useState(false);
   const [immersive, setImmersive] = useState(false);
+  const [prefs, setPrefs] = useState<ControllerPrefs>(() => loadControllerPrefs());
+  const [tuning, setTuning] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const closedByUs = useRef(false);
   const retryRef = useRef(0);
@@ -69,6 +78,11 @@ export function Remote() {
   const normalizedCode = code.toUpperCase();
   const gameActive = Boolean(context?.screen === 'game' && context.game && !forcePad);
   const gamePadCaptions = controlsForSlug(context?.game?.slug)?.padCaptions;
+
+  const updatePrefs = (next: ControllerPrefs) => {
+    setPrefs(next);
+    saveControllerPrefs(next);
+  };
 
   const loadRoom = useCallback(async (roomCode: string, signal?: AbortSignal) => {
     setLoading(true);
@@ -384,7 +398,10 @@ export function Remote() {
   }
 
   return (
-    <div className={`remote-page ${gameActive ? 'is-game' : 'is-pad'}`}>
+    <div
+      className={`remote-page ${gameActive ? 'is-game' : 'is-pad'}`}
+      style={controllerPrefStyle(prefs) as React.CSSProperties}
+    >
       <header className="remote-head">
         <div className="remote-head-title">
           <span className="remote-live-dot" />
@@ -396,6 +413,9 @@ export function Remote() {
             P{identity.slot}
           </span>
           <span className="remote-badge">{players.length} connected</span>
+          <button type="button" className="remote-icon-btn" aria-label="Customize controller" onClick={() => setTuning(true)}>
+            <Icon name="settings" size={16} />
+          </button>
           <button type="button" className="remote-icon-btn" aria-label="Fullscreen" onClick={() => void enableImmersive()}>
             <Icon name="fullscreen" size={16} />
           </button>
@@ -419,6 +439,7 @@ export function Remote() {
           <TouchGamepad
             controls={{ ...context.game.controls, keys: '', padCaptions: gamePadCaptions }}
             accent={identity.color}
+            haptics={prefs.haptics}
             onInput={(input: GamepadInput) =>
               sendRemote({
                 action: 'game-input',
@@ -490,6 +511,13 @@ export function Remote() {
           <span key={`${letter}-${index}`}>{letter}</span>
         ))}
       </div>
+
+      <ControllerTune
+        open={tuning}
+        prefs={prefs}
+        onChange={updatePrefs}
+        onClose={() => setTuning(false)}
+      />
     </div>
   );
 }
