@@ -69,7 +69,7 @@ export interface ControllerButton {
 
 export interface ControllerConfig {
   version: number;
-  layout: 'joystick' | 'dpad' | 'steer';
+  layout: 'joystick' | 'dpad' | 'steer' | 'gamepad';
   accent?: string;
   buttons: ControllerButton[];
   hints?: string;
@@ -150,7 +150,7 @@ export interface ConsoleGameContext {
   slug: string;
   name: string;
   controls: {
-    layout: 'joystick' | 'dpad' | 'steer';
+    layout: 'joystick' | 'dpad' | 'steer' | 'gamepad';
     movement: { up: string; down: string; left: string; right: string };
     buttons: ConsoleControlButton[];
     hints: string;

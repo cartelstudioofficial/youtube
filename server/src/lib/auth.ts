@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { config } from '../config.js';
 import { getDb, sha256, safeEqual } from '../db/index.js';
 import { ApiError } from './http.js';
+import { isAllowedOrigin, normaliseOrigin } from './origins.js';
 
 export const ROLE_KEYS = ['USER', 'DEVELOPER', 'ADMIN', 'SUPER_ADMIN'] as const;
 export type RoleKey = (typeof ROLE_KEYS)[number];
@@ -209,11 +210,12 @@ export function originCheck(req: Request, _res: Response, next: NextFunction): v
   const origin = req.get('origin');
   const referer = req.get('referer');
   if (origin) {
-    if (origin !== config.publicOrigin) return next(new ApiError(403, 'Request origin is not allowed.', 'bad_origin'));
+    if (!isAllowedOrigin(origin)) return next(new ApiError(403, 'Request origin is not allowed.', 'bad_origin'));
     return next();
   }
   if (referer) {
-    if (!referer.startsWith(config.publicOrigin + '/') && referer !== config.publicOrigin) {
+    const refererOrigin = normaliseOrigin(referer);
+    if (!refererOrigin || !isAllowedOrigin(refererOrigin)) {
       return next(new ApiError(403, 'Request origin is not allowed.', 'bad_origin'));
     }
     return next();

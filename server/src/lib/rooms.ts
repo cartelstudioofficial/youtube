@@ -176,7 +176,7 @@ async function findRoomCode(): Promise<string> {
   throw new ApiError(503, 'Could not allocate a room code. Try again.', 'room_code_unavailable');
 }
 
-export async function createRoom(slug: string, ttlMinutes = 120) {
+export async function createRoom(slug: string, ttlMinutes = 120, gameOrigin?: string) {
   const game = await getRoomGameBySlug(slug);
   if (!game) throw new ApiError(404, 'Game not found.', 'game_not_found');
   if (!(game.play_modes ?? []).includes('BIG_SCREEN')) {
@@ -205,7 +205,7 @@ export async function createRoom(slug: string, ttlMinutes = 120) {
   const controllerConfig = roomControllerConfig(game.controller_config);
   const playUrl =
     game.storage_key && game.entry_file
-      ? `${(await import('../config.js')).config.gameOrigin}/g/${game.storage_key.split('/').map(encodeURIComponent).join('/')}/${game.entry_file.split('/').map(encodeURIComponent).join('/')}`
+      ? `${gameOrigin ?? (await import('../config.js')).config.gameOrigin}/g/${game.storage_key.split('/').map(encodeURIComponent).join('/')}/${game.entry_file.split('/').map(encodeURIComponent).join('/')}`
       : null;
 
   const room: RoomState = {
@@ -215,7 +215,7 @@ export async function createRoom(slug: string, ttlMinutes = 120) {
     gameSlug: game.slug,
     gameName: game.name,
     gameAspect: game.aspect_ratio,
-    playerMin: Math.max(2, game.player_min),
+    playerMin: Math.max(1, game.player_min),
     playerMax: game.player_max,
     maxPlayers,
     status: 'LOBBY',
@@ -277,7 +277,7 @@ async function loadRoom(code: string): Promise<RoomState | null> {
     gameSlug: row.slug,
     gameName: row.name,
     gameAspect: row.aspect_ratio,
-    playerMin: Math.max(2, row.player_min),
+    playerMin: Math.max(1, row.player_min),
     playerMax: row.player_max,
     maxPlayers: row.max_players,
     status: row.status,

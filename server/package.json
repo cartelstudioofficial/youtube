@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json && node -e \"require('fs').cpSync('src/db/migrations','dist/db/migrations',{recursive:true})\"",
     "start": "node dist/index.js",
     "seed": "tsx src/db/seed.ts",
+    "import:user-games": "tsx src/db/import-user-games.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

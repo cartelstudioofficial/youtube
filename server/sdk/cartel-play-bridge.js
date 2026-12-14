@@ -19,6 +19,9 @@
   var held = new Set();
   var pointerDown = false;
   var pointerId = 9001;
+  var lookX = 0.5;
+  var lookY = 0.5;
+  var looking = false;
 
   var KEY_NAMES = {
     Space: ' ',
@@ -84,6 +87,10 @@
 
   function releaseAll() {
     for (var code of Array.from(held)) release(code);
+    if (looking) {
+      pointer('pointerup', lookX, lookY);
+      looking = false;
+    }
   }
 
   function move(x, y, map) {
@@ -197,6 +204,28 @@
     }
   }
 
+  // Right-stick camera: emulate a drag gesture on the canvas so builds that were
+  // authored for mouse look respond without shipping any extra code.
+  function look(x, y) {
+    var magnitude = Math.max(Math.abs(x), Math.abs(y));
+    if (magnitude < 0.04) {
+      if (looking) {
+        pointer('pointerup', lookX, lookY);
+        looking = false;
+      }
+      return;
+    }
+    if (!looking) {
+      lookX = 0.5;
+      lookY = 0.5;
+      pointer('pointerdown', lookX, lookY);
+      looking = true;
+    }
+    lookX = Math.max(0, Math.min(1, lookX + x * 0.05));
+    lookY = Math.max(0, Math.min(1, lookY + y * 0.05));
+    pointer('pointermove', lookX, lookY);
+  }
+
   function handle(input) {
     if (!input || typeof input !== 'object') return;
     var kind = String(input.kind || '');
@@ -221,6 +250,13 @@
       if (!keyCode) return;
       if (input.down) press(keyCode);
       else release(keyCode);
+      return;
+    }
+    if (kind === 'look') {
+      var lx = Number(input.x);
+      var ly = Number(input.y);
+      if (!Number.isFinite(lx) || !Number.isFinite(ly)) return;
+      look(Math.max(-1, Math.min(1, lx)), Math.max(-1, Math.min(1, ly)));
       return;
     }
     if (kind === 'pointer') {
@@ -252,7 +288,7 @@
     if (event.source !== window.parent) return;
     var data = event.data;
     if (!data || typeof data !== 'object') return;
-    if (data.type === 'cp:virtual-input') handle(data.input || data);
+    if (data.type === 'cp:virtual-input' || data.type === 'cp:input') handle(data.input || data);
     if (data.type === 'cp:virtual-reset') releaseAll();
   });
 

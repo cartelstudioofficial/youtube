@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import { config } from './config.js';
+import { allowedOrigins } from './lib/origins.js';
 import { getDb } from './db/index.js';
 import { dirs } from './lib/storage.js';
 import { verifyGamePreviewToken, verifyPreviewToken } from './lib/preview.js';
@@ -44,7 +45,13 @@ const EXT_MIME: Record<string, string> = {
   '.mem': 'application/octet-stream',
 };
 
-function gameCsp(frameAncestors = config.publicOrigin): string {
+function defaultFrameAncestors(): string {
+  // Development also embeds games on LAN addresses (phones), so every explicitly
+  // allowed frontend origin may frame the content. Production stays on PUBLIC_ORIGIN.
+  return config.isProduction ? config.publicOrigin : allowedOrigins.join(' ');
+}
+
+function gameCsp(frameAncestors = defaultFrameAncestors()): string {
   return [
     `default-src 'self' data: blob:`,
     `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:`,

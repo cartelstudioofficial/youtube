@@ -381,7 +381,13 @@ export function Player() {
               >
                 <span className="mode-icon"><Icon name="touch" size={22} /></span>
                 <span className="mode-name">Mobile</span>
-                <span className="mode-copy">On-screen {controls.layout === 'dpad' ? 'pad' : 'stick'} and buttons, built for landscape.</span>
+                <span className="mode-copy">
+                  {controls.nativeTouch
+                    ? 'Built-in touch controls, tuned for this game.'
+                    : controls.layout === 'gamepad'
+                      ? 'Full on-screen gamepad, built for landscape.'
+                      : `On-screen ${controls.layout === 'dpad' ? 'pad' : 'stick'} and buttons, built for landscape.`}
+                </span>
                 <span className="mode-keys">{controls.hints}</span>
                 <span className="mode-cta">{starting && playMode === 'mobile' ? 'Loading…' : 'Play with touch'}</span>
               </button>
@@ -524,7 +530,7 @@ export function Player() {
 
         {isMobile && !controls.nativeTouch ? (
           <div className="mobile-controls" aria-label="Touch controls">
-            <TouchGamepad controls={controls} onInput={virtualInput} accent="#B9A4ED" />
+            <TouchGamepad controls={controls} onInput={virtualInput} accent="#35E6FF" />
             <div className="mobile-controls-hint">
               <Icon name="touch" size={13} />
               {controls.hints}

@@ -7,14 +7,39 @@ export interface ControlButton {
 }
 
 export interface GameControls {
-  layout: 'joystick' | 'dpad' | 'steer';
+  layout: 'joystick' | 'dpad' | 'steer' | 'gamepad';
   movement: { up: string; down: string; left: string; right: string };
   buttons: ControlButton[];
   hints: string;
   /** Keyboard legend shown on the desktop gate. */
   keys: string;
+  /** Game-specific words printed under the face buttons on the full pad. */
+  padCaptions?: Partial<Record<'a' | 'b' | 'x' | 'y', string>>;
   /** The build ships its own polished touch controls, so mobile mode skips the overlay pad. */
   nativeTouch?: boolean;
+}
+
+const GAMEPAD_LABELS: Record<string, string> = {
+  lt: 'LT',
+  lb: 'LB',
+  rt: 'RT',
+  rb: 'RB',
+  y: 'Y',
+  x: 'X',
+  b: 'B',
+  a: 'A',
+  guide: 'Guide',
+  back: 'Back',
+  start: 'Start',
+};
+
+/** Builds the button legend for the full Xbox-style pad. Unknown ids map to no key. */
+function gamepadButtons(codes: Partial<Record<keyof typeof GAMEPAD_LABELS, string>>): ControlButton[] {
+  return Object.entries(GAMEPAD_LABELS).map(([id, label]) => ({
+    id,
+    label,
+    code: codes[id as keyof typeof GAMEPAD_LABELS] ?? '',
+  }));
 }
 
 const GENERIC: GameControls = {
@@ -30,52 +55,105 @@ const GENERIC: GameControls = {
 
 const PRESETS: Record<string, Partial<GameControls>> = {
   'desk-racer': {
-    layout: 'steer',
+    layout: 'gamepad',
     movement: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' },
-    buttons: [
-      { id: 'accel', label: 'ACCEL', code: 'KeyW' },
-      { id: 'brake', label: 'BRAKE', code: 'KeyS' },
-      { id: 'start', label: 'GO', code: 'Enter' },
-      { id: 'reset', label: 'RST', code: 'KeyR' },
-    ],
-    hints: 'Hold ACCEL · steer ◀ ▶ · tap GO to start · RST restarts.',
+    buttons: gamepadButtons({
+      a: 'KeyW',
+      b: 'KeyS',
+      x: 'KeyR',
+      y: 'KeyC',
+      lt: 'KeyW',
+      rt: 'Space',
+      lb: 'KeyA',
+      rb: 'KeyD',
+      back: 'Escape',
+      start: 'Enter',
+      guide: 'KeyP',
+    }),
+    hints: 'Stick steers · A accelerate · B brake · X reset · Y camera · shoulders shift.',
     keys: 'W accelerate · A / D steer · S brake · Enter start · R reset',
+    padCaptions: { a: 'Gas', b: 'Brake', x: 'Reset', y: 'Cam' },
   },
   'pelican-campus-quest': {
-    layout: 'joystick',
+    layout: 'gamepad',
     movement: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' },
-    buttons: [
-      { id: 'hop', label: 'HOP', code: 'Space' },
-      { id: 'bell', label: 'BELL', code: 'KeyB' },
-      { id: 'cam', label: 'CAM', code: 'KeyC' },
-      { id: 'map', label: 'MAP', code: 'KeyM' },
-    ],
-    hints: 'Stick rides · HOP bunny-hops · BELL rings · CAM and MAP switch views.',
+    buttons: gamepadButtons({
+      a: 'Space',
+      b: 'KeyB',
+      x: 'KeyC',
+      y: 'KeyM',
+      lt: 'ShiftLeft',
+      rt: 'Space',
+      lb: 'KeyQ',
+      rb: 'KeyE',
+      back: 'Escape',
+      start: 'Enter',
+      guide: 'KeyP',
+    }),
+    hints: 'Stick rides · A hop · B bell · X camera · Y map · right stick looks around.',
     keys: 'WASD ride · Space hop · B bell · C camera · M map',
+    padCaptions: { a: 'Hop', b: 'Bell', x: 'Cam', y: 'Map' },
   },
   'sparrow-sim': {
-    layout: 'joystick',
+    layout: 'gamepad',
     movement: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' },
-    buttons: [
-      { id: 'hop', label: 'HOP', code: 'Space' },
-      { id: 'peck', label: 'PECK', code: 'KeyE' },
-      { id: 'chirp', label: 'CHIRP', code: 'KeyQ' },
-      { id: 'dive', label: 'DIVE', code: 'ShiftLeft' },
-    ],
-    hints: 'Stick flies · HOP takes off · PECK interacts · CHIRP sings · DIVE drops.',
+    buttons: gamepadButtons({
+      a: 'Space',
+      b: 'KeyE',
+      x: 'KeyQ',
+      y: 'ShiftLeft',
+      lt: 'ShiftLeft',
+      rt: 'Space',
+      lb: 'KeyQ',
+      rb: 'KeyE',
+      back: 'Escape',
+      start: 'Enter',
+      guide: 'KeyP',
+    }),
+    hints: 'Stick flies · A hop / take off · B peck · X chirp · Y dive · right stick looks.',
     keys: 'WASD fly · Space hop / double-tap to fly · E peck · Q chirp · Shift dive',
+    padCaptions: { a: 'Hop', b: 'Peck', x: 'Chirp', y: 'Dive' },
   },
   'sky-delivery-rush': {
-    layout: 'dpad',
+    layout: 'gamepad',
     movement: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' },
-    buttons: [
-      { id: 'boost', label: 'BOOST', code: 'Space' },
-      { id: 'ascend', label: 'ASCEND', code: 'KeyE' },
-      { id: 'start', label: 'GO', code: 'Enter' },
-      { id: 'pause', label: 'PAUSE', code: 'Escape' },
-    ],
-    hints: 'Pad flies · hold BOOST · ASCEND climbs · GO starts · PAUSE stops.',
+    buttons: gamepadButtons({
+      a: 'Space',
+      b: 'KeyE',
+      x: 'KeyR',
+      y: 'KeyC',
+      lt: 'ShiftLeft',
+      rt: 'Space',
+      lb: 'KeyQ',
+      rb: 'KeyE',
+      back: 'Escape',
+      start: 'Enter',
+      guide: 'KeyP',
+    }),
+    hints: 'Pad flies · A boost · B ascend · X restart · Y camera · right stick looks.',
     keys: 'Arrows / WASD fly · Space boost · E ascend · Enter start · Esc pause',
+    padCaptions: { a: 'Boost', b: 'Up', x: 'Retry', y: 'Cam' },
+    nativeTouch: true,
+  },
+  'wizard-chess-3d': {
+    layout: 'gamepad',
+    movement: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' },
+    buttons: gamepadButtons({
+      a: 'Enter',
+      b: 'Escape',
+      x: 'KeyR',
+      y: 'KeyH',
+      lt: 'ShiftLeft',
+      rt: 'Space',
+      lb: 'KeyQ',
+      rb: 'KeyE',
+      back: 'Escape',
+      start: 'Enter',
+      guide: 'KeyP',
+    }),
+    hints: 'Right stick orbits the camera · Trackpad taps the board · A confirms.',
+    keys: 'Click pieces · Enter confirm · Esc cancel · R restart',
+    padCaptions: { a: 'Select', b: 'Cancel', x: 'Reset', y: 'UI' },
     nativeTouch: true,
   },
   'arena-clash': {
@@ -171,6 +249,19 @@ export function controlsForGame(game: Game | null | undefined): GameControls {
   if (!game) return GENERIC;
   const preset = PRESETS[game.slug];
   if (!preset) return GENERIC;
+  return {
+    ...GENERIC,
+    ...preset,
+    movement: { ...GENERIC.movement, ...(preset.movement ?? {}) },
+    buttons: preset.buttons ?? GENERIC.buttons,
+  };
+}
+
+/** Look up a control preset by slug, for pages that only know the slug. */
+export function controlsForSlug(slug: string | null | undefined): GameControls | null {
+  if (!slug) return null;
+  const preset = PRESETS[slug];
+  if (!preset) return null;
   return {
     ...GENERIC,
     ...preset,

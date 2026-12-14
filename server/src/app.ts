@@ -7,6 +7,7 @@ import { ZodError } from 'zod';
 import { config } from './config.js';
 import { ApiError } from './lib/http.js';
 import { authMiddleware, csrfCheck, originCheck } from './lib/auth.js';
+import { isAllowedOrigin, normaliseOrigin } from './lib/origins.js';
 import authRoutes from './routes/auth.js';
 import publicRoutes from './routes/public.js';
 import developerRoutes from './routes/developer.js';
@@ -29,6 +30,28 @@ export function createApiApp(): express.Express {
   app.use(express.json({ limit: '256kb' }));
   app.use(express.urlencoded({ extended: false, limit: '64kb' }));
   app.use(cookieParser());
+
+  // Cross-origin access for explicitly allowed origins only (LAN phones, tunnels).
+  // No wildcard: the reflected value always comes from the ALLOWED_ORIGINS allowlist.
+  app.use((req, res, next) => {
+    const origin = req.get('origin');
+    if (origin && isAllowedOrigin(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', normaliseOrigin(origin) ?? origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-CSRF-Token, Accept');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+      res.setHeader('Vary', 'Origin');
+    }
+    if (req.method === 'OPTIONS') {
+      if (origin && !isAllowedOrigin(origin)) {
+        res.status(403).json({ error: 'Request origin is not allowed.', code: 'bad_origin' });
+        return;
+      }
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
 
   const startedAt = Date.now();
   app.use((req, res, next) => {

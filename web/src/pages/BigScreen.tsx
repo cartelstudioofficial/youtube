@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { CreatedRoom, Game, PublicRoom, RoomPlayer } from '../lib/types';
 import { ratioValue } from '../lib/format';
+import { controlsForGame, buttonKeyMap } from '../lib/controls';
 import { Icon } from '../components/Icons';
 import { PageLoading, ErrorState } from '../components/Skeleton';
 import { useToast } from '../context/ToastContext';
@@ -120,6 +121,12 @@ export function BigScreen() {
     [room],
   );
 
+  // Phone input arrives as button ids; the injected game bridge needs the key map
+  // to turn those into keyboard events for builds that do not ship the SDK.
+  const controls = useMemo(() => controlsForGame(game), [game]);
+  const controlsRef = useRef(controls);
+  controlsRef.current = controls;
+
   useEffect(() => {
     if (!room) return;
     closedByUs.current = false;
@@ -150,12 +157,16 @@ export function BigScreen() {
           if (data.room) setRoomState(data.room as PublicRoom);
         }
         if (data.type === 'controller:input') {
+          const incoming = data.input as Record<string, unknown> | null;
+          const controls = controlsRef.current;
           sendToGame({
             type: 'cp:input',
             playerId: data.playerId,
             slot: data.slot,
             nickname: data.nickname,
-            input: data.input,
+            input: incoming
+              ? { ...incoming, map: controls.movement, keys: buttonKeyMap(controls) }
+              : incoming,
           });
         }
         if (data.type === 'error') {

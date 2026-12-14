@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameControls } from '../lib/controls';
+import { FullGamepad, type GamepadButtonId } from './FullGamepad';
 
 export type GamepadInput =
   | { kind: 'move'; x: number; y: number }
+  | { kind: 'look'; x: number; y: number }
   | { kind: 'button'; id: string; down: boolean };
 
 interface TouchGamepadProps {
@@ -13,6 +15,13 @@ interface TouchGamepadProps {
 }
 
 export function TouchGamepad({ controls, onInput, accent, compact }: TouchGamepadProps) {
+  if (controls.layout === 'gamepad') {
+    const labels: Partial<Record<GamepadButtonId, string>> = {};
+    for (const button of controls.buttons) {
+      labels[button.id as GamepadButtonId] = button.label;
+    }
+    return <FullGamepad onInput={onInput} labels={labels} captions={controls.padCaptions} accent={accent} compact={compact} />;
+  }
   return (
     <div
       className={`touch-gamepad ${compact ? 'compact' : ''}`}

@@ -3,6 +3,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { config } from '../config.js';
 import { catalogueEvents, userEvents } from './events.js';
 import { loadUserFromSessionToken } from './auth.js';
+import { isAllowedOrigin } from './origins.js';
 import { handleHostSocket, handlePlayerSocket } from './rooms.js';
 import { handleConsoleHostSocket, handleConsolePhoneSocket } from './console.js';
 
@@ -34,20 +35,7 @@ function parseCookies(header: string | undefined): Record<string, string> {
 }
 
 function originAllowed(origin: string | undefined): boolean {
-  if (!origin) return !config.isProduction;
-  if (origin === config.publicOrigin) return true;
-  if (!config.isProduction) {
-    try {
-      const url = new URL(origin);
-      const expected = new URL(config.publicOrigin);
-      if (url.port === expected.port && ['localhost', '127.0.0.1'].includes(url.hostname) && ['localhost', '127.0.0.1'].includes(expected.hostname)) {
-        return true;
-      }
-    } catch {
-      return false;
-    }
-  }
-  return false;
+  return isAllowedOrigin(origin);
 }
 
 export function broadcastCatalogue(event: { action: 'published' | 'unpublished' | 'updated' | 'rejected'; slug?: string; gameId?: string }): void {

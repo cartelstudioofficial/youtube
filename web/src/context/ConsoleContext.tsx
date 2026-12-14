@@ -152,12 +152,43 @@ export function ConsoleManagerProvider({ children }: { children: ReactNode }) {
     [flashCursor, showRipple],
   );
 
+  const scrollHost = useCallback((dy: number) => {
+    if (!dy) return;
+    const px = cursorRef.current.x * window.innerWidth;
+    const py = cursorRef.current.y * window.innerHeight;
+    // Scroll the nearest scrollable panel under the pointer, then the page.
+    let node = document.elementFromPoint(px, py) as HTMLElement | null;
+    while (node && node !== document.body && node !== document.documentElement) {
+      const style = window.getComputedStyle(node);
+      if (/(auto|scroll|overlay)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 2) {
+        node.scrollTop += dy;
+        return;
+      }
+      node = node.parentElement;
+    }
+    const root = (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+    if (root.scrollHeight > root.clientHeight + 2) {
+      root.scrollTop += dy;
+      return;
+    }
+    window.scrollBy(0, dy);
+  }, []);
+
   const handleRemote = useCallback(
     (event: Record<string, unknown>) => {
       const action = String(event.action ?? '');
       const point = cursorRef.current;
       if (action === 'pointer') {
         flashCursor(Number(event.x), Number(event.y));
+        return;
+      }
+      if (action === 'pointer-move') {
+        const dx = Number(event.dx);
+        const dy = Number(event.dy);
+        flashCursor(
+          Math.max(0, Math.min(1, point.x + (Number.isFinite(dx) ? dx : 0))),
+          Math.max(0, Math.min(1, point.y + (Number.isFinite(dy) ? dy : 0))),
+        );
         return;
       }
       if (action === 'click') {
@@ -168,8 +199,7 @@ export function ConsoleManagerProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (action === 'scroll') {
-        const dy = Number(event.dy) || 0;
-        window.scrollBy({ top: dy, left: 0, behavior: 'auto' });
+        scrollHost(Number(event.dy) || 0);
         return;
       }
       if (action === 'back') {
@@ -215,7 +245,7 @@ export function ConsoleManagerProvider({ children }: { children: ReactNode }) {
         window.dispatchEvent(new CustomEvent('cp-console-game-input', { detail: event.input }));
       }
     },
-    [cinema, clickAt, flashCursor, navigate],
+    [cinema, clickAt, flashCursor, navigate, scrollHost],
   );
 
   const clearConsole = useCallback(() => {

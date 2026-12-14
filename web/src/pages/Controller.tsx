@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { ControllerConfig, JoinResult, PublicRoom } from '../lib/types';
+import { controlsForSlug } from '../lib/controls';
 import { Icon } from '../components/Icons';
 import { Logo } from '../components/Logo';
+import { FullGamepad, type GamepadButtonId } from '../components/FullGamepad';
 import { useToast } from '../context/ToastContext';
 import { ErrorState } from '../components/Skeleton';
 
@@ -45,12 +47,21 @@ function writeSaved(code: string, identity: Identity): void {
 
 const DEFAULT_CONFIG: ControllerConfig = {
   version: 1,
-  layout: 'joystick',
+  layout: 'gamepad',
   buttons: [
-    { id: 'a', label: 'A' },
+    { id: 'lt', label: 'LT' },
+    { id: 'lb', label: 'LB' },
+    { id: 'rt', label: 'RT' },
+    { id: 'rb', label: 'RB' },
+    { id: 'y', label: 'Y' },
+    { id: 'x', label: 'X' },
     { id: 'b', label: 'B' },
+    { id: 'a', label: 'A' },
+    { id: 'guide', label: 'Guide' },
+    { id: 'back', label: 'Back' },
+    { id: 'start', label: 'Start' },
   ],
-  hints: 'Move with the stick and tap the action buttons.',
+  hints: 'Left stick moves, right stick looks, and the face buttons act.',
 };
 
 export function Controller() {
@@ -333,6 +344,18 @@ export function Controller() {
     navigate('/controller');
   };
 
+  const enterFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+      const orientation = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
+      await orientation?.lock?.('landscape')?.catch(() => undefined);
+    } catch {
+      /* fullscreen and orientation lock are optional */
+    }
+  };
+
+  const gameControls = controlsForSlug(room?.game.slug ?? roomInfo?.game.slug);
+
   if (!normalizedCode) {
     return <JoinScreen codeInput={codeInput} setCodeInput={setCodeInput} />;
   }
@@ -445,6 +468,9 @@ export function Controller() {
             />
             {status === 'connecting' ? 'Connecting' : started ? 'Live' : 'Lobby'}
           </span>
+          <button type="button" className="icon-btn" aria-label="Fullscreen" onClick={() => void enterFullscreen()} style={{ width: 32, height: 32 }}>
+            <Icon name="fullscreen" size={16} />
+          </button>
           <button type="button" className="icon-btn" aria-label="Leave room" onClick={leave} style={{ width: 32, height: 32 }}>
             <Icon name="logout" size={16} />
           </button>
@@ -495,6 +521,28 @@ export function Controller() {
             sandbox="allow-scripts allow-same-origin"
             style={{ width: '100%', height: '100%', border: 0, borderRadius: 16, background: '#0d0b12' }}
           />
+        </div>
+      ) : config.layout === 'gamepad' ? (
+        <div className="controller-body">
+          <div className="controller-hint">
+            {config.hints ?? 'Left stick moves · right stick looks · face buttons act.'}
+          </div>
+          <FullGamepad
+            onInput={sendInput}
+            accent={config.accent}
+            captions={gameControls?.padCaptions}
+            labels={
+              Object.fromEntries(config.buttons.map((button) => [button.id, button.label])) as Partial<
+                Record<GamepadButtonId, string>
+              >
+            }
+          />
+          <div className="controller-bottom">
+            <div className="turn-device">
+              <Icon name="phone" size={13} />
+              Landscape gives you more room. Your controller reconnects automatically.
+            </div>
+          </div>
         </div>
       ) : (
         <div className="controller-body">

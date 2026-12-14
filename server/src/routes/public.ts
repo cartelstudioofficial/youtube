@@ -6,6 +6,7 @@ import { getDb } from '../db/index.js';
 import { ApiError, asyncHandler, cleanText, getSettings, parseBody, rateLimit } from '../lib/http.js';
 import { getCategoriesWithCounts, getGameBySlug, getHomeSections, listGames, recordPlaySession } from '../services/catalogue.js';
 import { createRoom, endRoomByCode, getRoomInfo, joinRoom } from '../lib/rooms.js';
+import { gameOriginFor, publicOriginFor } from '../lib/origins.js';
 import { createConsoleSession, endConsoleByCode, getConsoleInfo, joinConsole } from '../lib/console.js';
 import { notifyAdmins, pushNotification } from '../services/notifications.js';
 
@@ -65,7 +66,7 @@ router.post('/games/:slug/play-sessions', rateLimit({ windowMs: 60_000, max: 60,
   if (!game) throw new ApiError(404, 'Game not found.', 'not_found');
   const mode = body.mode ?? 'SOLO';
   if (!game.playModes.includes(mode)) throw new ApiError(400, 'This play mode is not supported by the game.', 'mode_unsupported');
-  const result = await recordPlaySession(game.slug, req.auth?.user.id ?? null, mode);
+  const result = await recordPlaySession(game.slug, req.auth?.user.id ?? null, mode, gameOriginFor(req));
   if (!result) throw new ApiError(503, 'This game build is not available right now.', 'build_unavailable');
   res.status(201).json({ playSessionId: result.id, playUrl: result.playUrl, aspectRatio: result.aspectRatio });
 }));
@@ -105,8 +106,8 @@ router.post('/games/:slug/report', rateLimit({ windowMs: 60 * 60_000, max: 5, na
 router.post('/rooms', rateLimit({ windowMs: 60_000, max: 20, name: 'room-create' }), asyncHandler(async (req, res) => {
   const body = parseBody(z.object({ slug: z.string().trim().min(1).max(100) }), req.body);
   const settings = await getSettings();
-  const room = await createRoom(body.slug, settings.room_ttl_minutes);
-  const joinUrl = `${config.publicOrigin}/controller/${room.code}`;
+  const room = await createRoom(body.slug, settings.room_ttl_minutes, gameOriginFor(req));
+  const joinUrl = `${publicOriginFor(req)}/controller/${room.code}`;
   const qrSvg = await QRCode.toString(joinUrl, {
     type: 'svg',
     margin: 1,
@@ -145,7 +146,7 @@ router.post('/rooms/:code/end', asyncHandler(async (req, res) => {
 router.post('/console-sessions', rateLimit({ windowMs: 60_000, max: 20, name: 'console-create' }), asyncHandler(async (req, res) => {
   const settings = await getSettings();
   const session = await createConsoleSession(Math.min(settings.room_ttl_minutes, 240));
-  const joinUrl = `${config.publicOrigin}/remote/${session.code}`;
+  const joinUrl = `${publicOriginFor(req)}/remote/${session.code}`;
   const qrSvg = await QRCode.toString(joinUrl, {
     type: 'svg',
     margin: 1,

@@ -37,7 +37,7 @@ export interface ConsoleContext {
     slug: string;
     name: string;
     controls: {
-      layout: 'joystick' | 'dpad' | 'steer';
+      layout: 'joystick' | 'dpad' | 'steer' | 'gamepad';
       movement: { up: string; down: string; left: string; right: string };
       buttons: Array<{ id: string; label: string; code: string }>;
       hints: string;
@@ -47,7 +47,7 @@ export interface ConsoleContext {
 
 const buttonSchema = z.object({
   id: z.string().regex(/^[a-z0-9_-]{1,20}$/i),
-  label: z.string().min(1).max(6),
+  label: z.string().min(1).max(8),
   code: z
     .string()
     .regex(/^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Tab|ShiftLeft|ShiftRight|ControlLeft|ControlRight|Numpad[0-9])$/),
@@ -61,14 +61,14 @@ const contextSchema = z.object({
       slug: z.string().min(1).max(100),
       name: z.string().min(1).max(120),
       controls: z.object({
-        layout: z.enum(['joystick', 'dpad', 'steer']).default('joystick'),
+        layout: z.enum(['joystick', 'dpad', 'steer', 'gamepad']).default('joystick'),
         movement: z.object({
           up: z.string().max(24),
           down: z.string().max(24),
           left: z.string().max(24),
           right: z.string().max(24),
         }),
-        buttons: z.array(buttonSchema).max(6),
+        buttons: z.array(buttonSchema).max(16),
         hints: z.string().max(160).default(''),
       }),
     })
@@ -360,6 +360,12 @@ function normaliseRemoteEvent(value: unknown): Record<string, unknown> | null {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
     return { action, x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
   }
+  if (action === 'pointer-move') {
+    const dx = Number(raw.dx);
+    const dy = Number(raw.dy);
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return null;
+    return { action, dx: Math.max(-1, Math.min(1, dx)), dy: Math.max(-1, Math.min(1, dy)) };
+  }
   if (action === 'click') {
     const event: Record<string, unknown> = { action };
     if (Number.isFinite(Number(raw.x)) && Number.isFinite(Number(raw.y))) {
@@ -384,6 +390,12 @@ function normaliseRemoteEvent(value: unknown): Record<string, unknown> | null {
       const y = Number(input.y);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
       return { action, input: { kind: 'move', x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)) } };
+    }
+    if (input.kind === 'look') {
+      const x = Number(input.x);
+      const y = Number(input.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      return { action, input: { kind: 'look', x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)) } };
     }
     if (input.kind === 'button') {
       const id = String(input.id ?? '');

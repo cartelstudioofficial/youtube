@@ -1,4 +1,5 @@
 import { getDb } from '../db/index.js';
+import { config } from '../config.js';
 import { GAME_SELECT, toGameDto, type GameDto, type GameRow } from '../lib/dto.js';
 
 export interface ListOptions {
@@ -150,7 +151,12 @@ export async function getCategoriesWithCounts(): Promise<{ slug: string; name: s
   return rows.rows.map((r) => ({ ...r, count: Number(r.count) }));
 }
 
-export async function recordPlaySession(gameSlug: string, userId: string | null, mode: string): Promise<{ id: string; playUrl: string; aspectRatio: string } | null> {
+export async function recordPlaySession(
+  gameSlug: string,
+  userId: string | null,
+  mode: string,
+  gameOrigin = config.gameOrigin,
+): Promise<{ id: string; playUrl: string; aspectRatio: string } | null> {
   const db = await getDb();
   const rows = await db.query<GameRow>(`${GAME_SELECT} WHERE g.slug = $1 AND ${PUBLISHED}`, [gameSlug]);
   const game = rows.rows[0];
@@ -165,7 +171,7 @@ export async function recordPlaySession(gameSlug: string, userId: string | null,
   const encodedEntry = game.entry_file.split('/').map(encodeURIComponent).join('/');
   return {
     id: session.rows[0]!.id,
-    playUrl: `${(await import('../config.js')).config.gameOrigin}/g/${encodedKey}/${encodedEntry}`,
+    playUrl: `${gameOrigin}/g/${encodedKey}/${encodedEntry}`,
     aspectRatio: game.aspect_ratio,
   };
 }

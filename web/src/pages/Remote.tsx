@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import type { ConsoleContextState, ConsoleSessionInfo, ConsoleJoinResult } from '../lib/types';
 import { TouchGamepad, type GamepadInput } from '../components/TouchGamepad';
+import { controlsForSlug } from '../lib/controls';
 import { Icon } from '../components/Icons';
 import { Logo } from '../components/Logo';
 
@@ -67,6 +68,7 @@ export function Remote() {
 
   const normalizedCode = code.toUpperCase();
   const gameActive = Boolean(context?.screen === 'game' && context.game && !forcePad);
+  const gamePadCaptions = controlsForSlug(context?.game?.slug)?.padCaptions;
 
   const loadRoom = useCallback(async (roomCode: string, signal?: AbortSignal) => {
     setLoading(true);
@@ -412,14 +414,14 @@ export function Remote() {
             </button>
           </div>
           <TouchGamepad
-            controls={{ ...context.game.controls, keys: '' }}
+            controls={{ ...context.game.controls, keys: '', padCaptions: gamePadCaptions }}
             accent={identity.color}
             onInput={(input: GamepadInput) =>
               sendRemote({
                 action: 'game-input',
                 input:
-                  input.kind === 'move'
-                    ? { kind: 'move', x: input.x, y: input.y }
+                  input.kind === 'move' || input.kind === 'look'
+                    ? { kind: input.kind, x: input.x, y: input.y }
                     : { kind: 'button', id: input.id, down: input.down },
               })
             }
@@ -454,10 +456,11 @@ export function Remote() {
         <button
           type="button"
           className="remote-tool"
+          disabled={!context?.game}
           onClick={() => (gameActive ? setForcePad(true) : setForcePad(false))}
         >
           <Icon name="gamepad" size={18} />
-          <span>{gameActive ? 'Pointer' : context?.game ? 'Game' : 'Game'}</span>
+          <span>{gameActive ? 'Pointer' : context?.game ? 'Game' : 'Pointer'}</span>
         </button>
         <button type="button" className="remote-tool" onClick={() => sendRemote({ action: 'fullscreen' })}>
           <Icon name="fullscreen" size={18} />
@@ -492,12 +495,30 @@ function RemoteTrackpad({
   onExitPad: () => void;
 }) {
   const surfaceRef = useRef<HTMLDivElement>(null);
-  const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
-  const startPoint = useRef({ x: 0, y: 0, at: 0, moved: false });
+  const pointers = useRef<Map<number, { px: number; py: number }>>(new Map());
+  const cursor = useRef({ x: 0.5, y: 0.5 });
+  const drag = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    at: number;
+    moved: boolean;
+    scroll: boolean;
+  } | null>(null);
+  const twoFingerY = useRef<number | null>(null);
   const lastSend = useRef(0);
-  const scrollBase = useRef<number | null>(null);
+  const pendingMove = useRef({ x: 0, y: 0 });
   const [dot, setDot] = useState({ x: 0.5, y: 0.5, visible: false });
   const [pressed, setPressed] = useState(false);
+
+  // Sends the movement collected since the last frame, so dropped frames never
+  // leave the big-screen pointer behind the phone's mirror dot.
+  const flushMove = () => {
+    const { x, y } = pendingMove.current;
+    if (!x && !y) return;
+    pendingMove.current = { x: 0, y: 0 };
+    sendRemote({ action: 'pointer-move', dx: x, dy: y });
+  };
 
   const pointFromEvent = (event: React.PointerEvent<HTMLDivElement>) => {
     const rect = surfaceRef.current?.getBoundingClientRect();
@@ -512,66 +533,114 @@ function RemoteTrackpad({
     };
   };
 
+  const scrollPixels = (delta: number) => {
+    const dy = Math.max(-520, Math.min(520, Math.round(delta * 2.4)));
+    if (dy) sendRemote({ action: 'scroll', dy });
+  };
+
   const pointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* synthetic pointers cannot be captured */
+    }
+    const rect = surfaceRef.current?.getBoundingClientRect();
     const spot = pointFromEvent(event);
-    pointers.current.set(event.pointerId, { x: spot.x, y: spot.y });
+    pointers.current.set(event.pointerId, { px: spot.px, py: spot.py });
     if (pointers.current.size === 1) {
-      startPoint.current = { x: spot.x, y: spot.y, at: Date.now(), moved: false };
-      setDot({ x: spot.x, y: spot.y, visible: true });
+      drag.current = {
+        id: event.pointerId,
+        x: spot.px,
+        y: spot.py,
+        at: Date.now(),
+        moved: false,
+        // The right-hand rail scrolls; everywhere else drags the pointer.
+        scroll: Boolean(rect && spot.px > rect.width * 0.84),
+      };
+      twoFingerY.current = null;
+      pendingMove.current = { x: 0, y: 0 };
+      setDot({ ...cursor.current, visible: true });
       setPressed(true);
-      sendRemote({ action: 'pointer', x: spot.x, y: spot.y });
     } else if (pointers.current.size === 2) {
+      if (drag.current) drag.current.moved = true;
       const values = [...pointers.current.values()];
-      scrollBase.current = (values[0]!.y + values[1]!.y) / 2;
+      twoFingerY.current = (values[0]!.py + values[1]!.py) / 2;
     }
   };
 
   const pointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!pointers.current.has(event.pointerId)) return;
     event.preventDefault();
+    const rect = surfaceRef.current?.getBoundingClientRect();
     const spot = pointFromEvent(event);
-    pointers.current.set(event.pointerId, { x: spot.x, y: spot.y });
+    pointers.current.set(event.pointerId, { px: spot.px, py: spot.py });
+
+    // Two fingers anywhere on the pad scroll the page.
     if (pointers.current.size >= 2) {
+      if (drag.current) drag.current.moved = true;
       const values = [...pointers.current.values()];
-      const avg = (values[0]!.y + values[1]!.y) / 2;
-      if (scrollBase.current !== null) {
-        const dy = (scrollBase.current - avg) * 2.6;
-        if (Math.abs(dy) > 4) {
-          sendRemote({ action: 'scroll', dy: Math.max(-900, Math.min(900, dy)) });
-          scrollBase.current = avg;
+      const avg = (values[0]!.py + values[1]!.py) / 2;
+      if (twoFingerY.current !== null) {
+        const dy = twoFingerY.current - avg;
+        if (Math.abs(dy) > 1) {
+          scrollPixels(dy);
+          twoFingerY.current = avg;
         }
       }
       return;
     }
-    const dx = Math.abs(spot.x - startPoint.current.x);
-    const dy = Math.abs(spot.y - startPoint.current.y);
-    if (dx > 0.008 || dy > 0.008) startPoint.current.moved = true;
-    setDot({ x: spot.x, y: spot.y, visible: true });
+
+    const current = drag.current;
+    if (!current || current.id !== event.pointerId) return;
+
+    if (current.scroll) {
+      const delta = current.y - spot.py;
+      current.y = spot.py;
+      current.moved = true;
+      if (Math.abs(delta) > 0.5) scrollPixels(delta);
+      return;
+    }
+
+    const dx = spot.px - current.x;
+    const dy = spot.py - current.y;
+    current.x = spot.px;
+    current.y = spot.py;
+    if (Math.hypot(dx, dy) > 2) current.moved = true;
+    if (!rect || (!dx && !dy)) return;
+
+    // Relative pointer movement: the big-screen cursor moves on from where it
+    // is now, like a laptop trackpad, instead of jumping to the touch point.
+    const ndx = (dx / rect.width) * 1.7;
+    const ndy = (dy / rect.height) * 1.7;
+    cursor.current = {
+      x: Math.max(0, Math.min(1, cursor.current.x + ndx)),
+      y: Math.max(0, Math.min(1, cursor.current.y + ndy)),
+    };
+    setDot({ ...cursor.current, visible: true });
+    pendingMove.current = { x: pendingMove.current.x + ndx, y: pendingMove.current.y + ndy };
     const now = performance.now();
-    if (now - lastSend.current > 28) {
+    if (now - lastSend.current > 24) {
       lastSend.current = now;
-      sendRemote({ action: 'pointer', x: spot.x, y: spot.y });
+      flushMove();
     }
   };
 
   const pointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!pointers.current.has(event.pointerId)) return;
     event.preventDefault();
-    const spot = pointFromEvent(event);
+    const current = drag.current;
     pointers.current.delete(event.pointerId);
-    if (pointers.current.size === 1) {
-      scrollBase.current = null;
-      return;
+    if (pointers.current.size < 2) twoFingerY.current = null;
+    if (current && current.id === event.pointerId && !current.moved && Date.now() - current.at < 450) {
+      // Tap clicks where the big-screen pointer already is.
+      sendRemote({ action: 'click' });
+    } else if (current && current.id === event.pointerId) {
+      flushMove();
     }
     if (pointers.current.size === 0) {
-      scrollBase.current = null;
+      drag.current = null;
       setPressed(false);
-      if (!startPoint.current.moved && Date.now() - startPoint.current.at < 450) {
-        setDot({ x: spot.x, y: spot.y, visible: true });
-        sendRemote({ action: 'click', x: spot.x, y: spot.y });
-      }
     }
   };
 
@@ -589,8 +658,8 @@ function RemoteTrackpad({
         <div className="remote-surface-grid" aria-hidden="true" />
         <div className="remote-surface-copy">
           <span className="eyebrow">{gameName ? `Playing ${gameName}` : 'Remote trackpad'}</span>
-          <h2>{gameName ? 'Drag to aim, tap to act' : 'Drag to move, tap to click'}</h2>
-          <p>Two fingers scroll the site. The purple cursor on the big screen follows your thumb.</p>
+          <h2>{gameName ? 'Drag to aim · tap to act' : 'Drag to move · tap to click'}</h2>
+          <p>Drag anywhere to move the pointer on from where it is. Two fingers, or drag the right edge, to scroll.</p>
         </div>
         <span
           className={`remote-dot ${dot.visible ? 'visible' : ''}`}
@@ -602,15 +671,11 @@ function RemoteTrackpad({
         </div>
       </div>
       <div className="remote-pad-actions">
-        <button type="button" className="remote-pad-btn" onClick={() => sendRemote({ action: 'scroll', dy: -520 })}>
-          ↑ Page
-        </button>
+        <HoldScrollButton direction={-1} sendRemote={sendRemote} label="↑ Page" />
         <button type="button" className="remote-pad-btn remote-pad-btn-main" onClick={() => sendRemote({ action: 'click' })}>
           Click
         </button>
-        <button type="button" className="remote-pad-btn" onClick={() => sendRemote({ action: 'scroll', dy: 520 })}>
-          ↓ Page
-        </button>
+        <HoldScrollButton direction={1} sendRemote={sendRemote} label="↓ Page" />
         {forcePad && gameName ? (
           <button type="button" className="remote-pad-btn accent" onClick={onExitPad}>
             Back to game
@@ -618,5 +683,49 @@ function RemoteTrackpad({
         ) : null}
       </div>
     </main>
+  );
+}
+
+/** Page button that repeats while held, so long pages scroll without tapping. */
+function HoldScrollButton({
+  direction,
+  sendRemote,
+  label,
+}: {
+  direction: -1 | 1;
+  sendRemote: (event: Record<string, unknown>) => void;
+  label: string;
+}) {
+  const timer = useRef<number | null>(null);
+  const stop = () => {
+    if (timer.current) {
+      window.clearInterval(timer.current);
+      timer.current = null;
+    }
+  };
+  const start = (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* synthetic pointers cannot be captured */
+    }
+    sendRemote({ action: 'scroll', dy: direction * 320 });
+    stop();
+    timer.current = window.setInterval(() => sendRemote({ action: 'scroll', dy: direction * 180 }), 120);
+  };
+  useEffect(() => stop, []);
+  return (
+    <button
+      type="button"
+      className="remote-pad-btn"
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onPointerLeave={stop}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      {label}
+    </button>
   );
 }
