@@ -11,6 +11,8 @@ interface ControllerTuneProps {
   prefs: ControllerPrefs;
   onChange: (prefs: ControllerPrefs) => void;
   onClose: () => void;
+  /** Opens the drag-and-drop HUD editor. Hidden when no pad is on screen. */
+  onEditHud?: () => void;
 }
 
 /**
@@ -18,7 +20,7 @@ interface ControllerTuneProps {
  * write CSS custom properties on the controller page, so buttons resize while
  * the player drags.
  */
-export function ControllerTune({ open, prefs, onChange, onClose }: ControllerTuneProps) {
+export function ControllerTune({ open, prefs, onChange, onClose, onEditHud }: ControllerTuneProps) {
   if (!open) return null;
   const percent = (value: number) => `${Math.round(value * 100)}%`;
   return (
@@ -39,6 +41,19 @@ export function ControllerTune({ open, prefs, onChange, onClose }: ControllerTun
             <Icon name="close" size={16} />
           </button>
         </header>
+
+        {onEditHud ? (
+          <button type="button" className="tune-edit-hud" onClick={onEditHud}>
+            <span className="tune-edit-hud-icon">
+              <Icon name="gamepad" size={18} />
+            </span>
+            <span>
+              Edit HUD layout
+              <small>Drag, resize and place every control, like a shooter HUD</small>
+            </span>
+            <Icon name="chevron-right" size={16} />
+          </button>
+        ) : null}
 
         <label className="tune-row" htmlFor="tune-button-size">
           <span className="tune-label">

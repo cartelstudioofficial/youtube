@@ -86,6 +86,7 @@ export function Controller() {
   const [closedReason, setClosedReason] = useState('');
   const [prefs, setPrefs] = useState<ControllerPrefs>(() => loadControllerPrefs());
   const [tuning, setTuning] = useState(false);
+  const [hudEditing, setHudEditing] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const closedByUs = useRef(false);
   const retryRef = useRef(0);
@@ -544,6 +545,10 @@ export function Controller() {
             accent={config.accent}
             captions={gameControls?.padCaptions}
             haptics={prefs.haptics}
+            hud={prefs.hud}
+            onHudChange={(hud) => updatePrefs({ ...prefs, hud })}
+            editingHud={hudEditing}
+            onEditingHudChange={setHudEditing}
             labels={
               Object.fromEntries(config.buttons.map((button) => [button.id, button.label])) as Partial<
                 Record<GamepadButtonId, string>
@@ -594,7 +599,20 @@ export function Controller() {
         </div>
       )}
 
-      <ControllerTune open={tuning} prefs={prefs} onChange={updatePrefs} onClose={() => setTuning(false)} />
+      <ControllerTune
+        open={tuning}
+        prefs={prefs}
+        onChange={updatePrefs}
+        onClose={() => setTuning(false)}
+        onEditHud={
+          started && config.layout === 'gamepad' && !customControllerUrl
+            ? () => {
+                setTuning(false);
+                setHudEditing(true);
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

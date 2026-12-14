@@ -70,6 +70,7 @@ export function Remote() {
   const [immersive, setImmersive] = useState(false);
   const [prefs, setPrefs] = useState<ControllerPrefs>(() => loadControllerPrefs());
   const [tuning, setTuning] = useState(false);
+  const [hudEditing, setHudEditing] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const closedByUs = useRef(false);
   const retryRef = useRef(0);
@@ -440,6 +441,10 @@ export function Remote() {
             controls={{ ...context.game.controls, keys: '', padCaptions: gamePadCaptions }}
             accent={identity.color}
             haptics={prefs.haptics}
+            hud={prefs.hud}
+            onHudChange={(hud) => updatePrefs({ ...prefs, hud })}
+            editingHud={hudEditing}
+            onEditingHudChange={setHudEditing}
             onInput={(input: GamepadInput) =>
               sendRemote({
                 action: 'game-input',
@@ -517,6 +522,14 @@ export function Remote() {
         prefs={prefs}
         onChange={updatePrefs}
         onClose={() => setTuning(false)}
+        onEditHud={
+          gameActive && context?.game?.controls.layout === 'gamepad'
+            ? () => {
+                setTuning(false);
+                setHudEditing(true);
+              }
+            : undefined
+        }
       />
     </div>
   );

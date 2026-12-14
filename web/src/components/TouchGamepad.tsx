@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameControls } from '../lib/controls';
+import type { HudLayout } from '../lib/controllerPrefs';
 import { FullGamepad, type GamepadButtonId } from './FullGamepad';
 
 export type GamepadInput =
@@ -13,15 +14,42 @@ interface TouchGamepadProps {
   accent?: string;
   compact?: boolean;
   haptics?: boolean;
+  hud?: HudLayout;
+  onHudChange?: (hud: HudLayout) => void;
+  editingHud?: boolean;
+  onEditingHudChange?: (editing: boolean) => void;
 }
 
-export function TouchGamepad({ controls, onInput, accent, compact, haptics }: TouchGamepadProps) {
+export function TouchGamepad({
+  controls,
+  onInput,
+  accent,
+  compact,
+  haptics,
+  hud,
+  onHudChange,
+  editingHud,
+  onEditingHudChange,
+}: TouchGamepadProps) {
   if (controls.layout === 'gamepad') {
     const labels: Partial<Record<GamepadButtonId, string>> = {};
     for (const button of controls.buttons) {
       labels[button.id as GamepadButtonId] = button.label;
     }
-    return <FullGamepad onInput={onInput} labels={labels} captions={controls.padCaptions} accent={accent} compact={compact} haptics={haptics} />;
+    return (
+      <FullGamepad
+        onInput={onInput}
+        labels={labels}
+        captions={controls.padCaptions}
+        accent={accent}
+        compact={compact}
+        haptics={haptics}
+        hud={hud}
+        onHudChange={onHudChange}
+        editingHud={editingHud}
+        onEditingHudChange={onEditingHudChange}
+      />
+    );
   }
   return (
     <div
