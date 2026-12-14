@@ -4373,7 +4373,10 @@ p {
 .controller-page .cp-pad {
   width: 100%;
   max-width: 100%;
-  flex: 1;
+  flex: 1 1 auto;
+  /* Size-contained boxes resolve a flex-basis of 0 to zero height in Chrome,
+     so give the pad an explicit height and let flex shrink it to fit. */
+  height: 100%;
   min-height: 0;
   margin: 0;
   display: flex;
