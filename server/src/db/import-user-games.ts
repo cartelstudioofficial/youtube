@@ -107,6 +107,28 @@ const specs: GameSpec[] = [
     controllerHints: 'Stick rides · A hop · B bell · X camera · Y map · right stick looks around.',
   },
   {
+    slug: 'cartel-war',
+    name: 'CARTEL WAR',
+    titleMatch: /cartel war/i,
+    dirId: 'a3f8d1c4-6b2e-4f7a-9c10-2d84e5b6f901',
+    shortDescription: '3D tactical team deathmatch with bots, four maps and full loadouts.',
+    description:
+      'CARTEL WAR is a fast 3D tactical team-deathmatch shooter built for the big screen. Pick an operator and a loadout, drop into four hand-built maps and fight alongside bot squadmates across team deathmatch, offline skirmishes and private lobbies. The big screen renders the match while your phone supplies the stick, triggers and camera.',
+    category: 'action',
+    playerMin: 1,
+    playerMax: 1,
+    devices: ['DESKTOP', 'TABLET', 'MOBILE'],
+    inputs: ['KEYBOARD', 'MOUSE', 'TOUCH', 'GAME_CONTROLLER'],
+    playModes: ['SOLO', 'BIG_SCREEN'],
+    aspectRatio: '16 / 9',
+    featured: true,
+    controllerHints: 'Left stick moves · right stick looks · A fires · B jumps · X reloads · Y crouches.',
+    artwork: {
+      cover: '.data/custom-fixtures/cartel-war-cover.svg',
+      banner: '.data/custom-fixtures/cartel-war-banner.svg',
+    },
+  },
+  {
     slug: 'wizard-chess-3d',
     name: 'Wizard Chess 3D',
     titleMatch: /wizard chess/i,

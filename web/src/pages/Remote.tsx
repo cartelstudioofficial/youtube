@@ -392,6 +392,9 @@ export function Remote() {
           <span>{status === 'connecting' ? 'Reconnecting…' : `Console ${normalizedCode}`}</span>
         </div>
         <div className="remote-head-actions">
+          <span className="remote-player-tag" style={{ borderColor: identity.color, color: identity.color }}>
+            P{identity.slot}
+          </span>
           <span className="remote-badge">{players.length} connected</span>
           <button type="button" className="remote-icon-btn" aria-label="Fullscreen" onClick={() => void enableImmersive()}>
             <Icon name="fullscreen" size={16} />
@@ -426,6 +429,14 @@ export function Remote() {
               })
             }
           />
+          <div className="remote-rotate-gate">
+            <span className="rotate-phone" aria-hidden="true">📱</span>
+            <strong>Rotate your phone</strong>
+            <p>Landscape gives you the full Xbox layout — both sticks, the D-pad and all four face buttons.</p>
+            <button type="button" className="remote-pill-btn" onClick={() => void enableImmersive()}>
+              Go fullscreen
+            </button>
+          </div>
           <div className="remote-game-foot">
             <span>Live controls · {identity.nickname}</span>
             <span className="remote-hint">Exit the game from the big screen, or use the trackpad to reach the site.</span>
@@ -508,8 +519,19 @@ function RemoteTrackpad({
   const twoFingerY = useRef<number | null>(null);
   const lastSend = useRef(0);
   const pendingMove = useRef({ x: 0, y: 0 });
-  const [dot, setDot] = useState({ x: 0.5, y: 0.5, visible: false });
+  const dotRef = useRef<HTMLSpanElement>(null);
+  const [dotVisible, setDotVisible] = useState(false);
   const [pressed, setPressed] = useState(false);
+
+  // Paint the mirror dot straight into the DOM. Going through React state on
+  // every pointermove made low-end phones drop frames, which then delayed the
+  // WebSocket packets to the big screen by seconds.
+  const paintDot = () => {
+    const el = dotRef.current;
+    if (!el) return;
+    el.style.left = `${cursor.current.x * 100}%`;
+    el.style.top = `${cursor.current.y * 100}%`;
+  };
 
   // Sends the movement collected since the last frame, so dropped frames never
   // leave the big-screen pointer behind the phone's mirror dot.
@@ -560,7 +582,8 @@ function RemoteTrackpad({
       };
       twoFingerY.current = null;
       pendingMove.current = { x: 0, y: 0 };
-      setDot({ ...cursor.current, visible: true });
+      setDotVisible(true);
+      paintDot();
       setPressed(true);
     } else if (pointers.current.size === 2) {
       if (drag.current) drag.current.moved = true;
@@ -617,7 +640,7 @@ function RemoteTrackpad({
       x: Math.max(0, Math.min(1, cursor.current.x + ndx)),
       y: Math.max(0, Math.min(1, cursor.current.y + ndy)),
     };
-    setDot({ ...cursor.current, visible: true });
+    paintDot();
     pendingMove.current = { x: pendingMove.current.x + ndx, y: pendingMove.current.y + ndy };
     const now = performance.now();
     if (now - lastSend.current > 24) {
@@ -662,8 +685,9 @@ function RemoteTrackpad({
           <p>Drag anywhere to move the pointer on from where it is. Two fingers, or drag the right edge, to scroll.</p>
         </div>
         <span
-          className={`remote-dot ${dot.visible ? 'visible' : ''}`}
-          style={{ left: `${dot.x * 100}%`, top: `${dot.y * 100}%` }}
+          ref={dotRef}
+          className={`remote-dot ${dotVisible ? 'visible' : ''}`}
+          style={{ left: `${cursor.current.x * 100}%`, top: `${cursor.current.y * 100}%` }}
           aria-hidden="true"
         />
         <div className="remote-scroll-rail" aria-hidden="true">

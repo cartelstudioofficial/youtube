@@ -76,12 +76,20 @@
   function press(code) {
     if (!code || held.has(code)) return;
     held.add(code);
+    if (code === 'Mouse0' || code === 'Mouse2') {
+      mouseButton(code, true);
+      return;
+    }
     fireKey('keydown', code, 'press');
   }
 
   function release(code) {
     if (!code || !held.has(code)) return;
     held.delete(code);
+    if (code === 'Mouse0' || code === 'Mouse2') {
+      mouseButton(code, false);
+      return;
+    }
     fireKey('keyup', code, 'release');
   }
 
@@ -90,6 +98,11 @@
     if (looking) {
       pointer('pointerup', lookX, lookY);
       looking = false;
+    }
+    if (touchLook.active) {
+      var zone = touchLookZone();
+      if (zone) touchZoneEvent('touchend', zone, touchLook.x, touchLook.y);
+      touchLook.active = false;
     }
   }
 
@@ -188,6 +201,82 @@
     }
   }
 
+  // First-person builds read fire/aim from mouse buttons on the canvas. Phone
+  // buttons mapped to Mouse0/Mouse2 drive the same code paths.
+  function mouseButton(code, down) {
+    var canvas = document.querySelector('canvas');
+    if (!canvas) return;
+    var type = code === 'Mouse2' ? 'contextmenu' : down ? 'mousedown' : 'mouseup';
+    try {
+      if (code === 'Mouse2' && down) {
+        canvas.dispatchEvent(
+          new MouseEvent('mousedown', {
+            bubbles: true,
+            cancelable: true,
+            button: 2,
+            buttons: 2,
+            clientX: window.innerWidth / 2,
+            clientY: window.innerHeight / 2,
+          }),
+        );
+        return;
+      }
+      canvas.dispatchEvent(
+        new MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          buttons: down ? 1 : 0,
+          clientX: window.innerWidth / 2,
+          clientY: window.innerHeight / 2,
+        }),
+      );
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  // Touch-first builds expose a full-screen look zone that accumulates finger
+  // deltas without needing pointer lock. Driving it with real TouchEvents gives
+  // those builds working camera control from the phone's right stick.
+  var touchLook = { active: false, id: 7001, x: 0, y: 0 };
+
+  function touchZoneEvent(type, target, x, y) {
+    try {
+      var point = new Touch({
+        identifier: touchLook.id,
+        target: target,
+        clientX: x,
+        clientY: y,
+        pageX: x,
+        pageY: y,
+        screenX: x,
+        screenY: y,
+        radiusX: 2,
+        radiusY: 2,
+        force: 0.5,
+      });
+      var empty = type === 'touchend' || type === 'touchcancel';
+      target.dispatchEvent(
+        new TouchEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          touches: empty ? [] : [point],
+          targetTouches: empty ? [] : [point],
+          changedTouches: [point],
+        }),
+      );
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function touchLookZone() {
+    return document.getElementById('mobile-look-zone');
+  }
+
   function wheel(deltaY) {
     try {
       var spot = pointerTarget(0.5, 0.5);
@@ -208,6 +297,28 @@
   // authored for mouse look respond without shipping any extra code.
   function look(x, y) {
     var magnitude = Math.max(Math.abs(x), Math.abs(y));
+
+    var zone = touchLookZone();
+    if (zone) {
+      if (magnitude < 0.04) {
+        if (touchLook.active) {
+          touchZoneEvent('touchend', zone, touchLook.x, touchLook.y);
+          touchLook.active = false;
+        }
+        return;
+      }
+      if (!touchLook.active) {
+        touchLook.x = window.innerWidth / 2;
+        touchLook.y = window.innerHeight / 2;
+        touchZoneEvent('touchstart', zone, touchLook.x, touchLook.y);
+        touchLook.active = true;
+      }
+      touchLook.x += x * 46;
+      touchLook.y += y * 46;
+      touchZoneEvent('touchmove', zone, touchLook.x, touchLook.y);
+      return;
+    }
+
     if (magnitude < 0.04) {
       if (looking) {
         pointer('pointerup', lookX, lookY);

@@ -182,7 +182,11 @@ function PadButton({
       aria-label={`Button ${label}`}
       onPointerDown={(event) => {
         event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          /* synthetic pointers and older engines cannot capture */
+        }
         setPressed(true);
         navigator.vibrate?.(10);
         onInput({ kind: 'button', id, down: true });
@@ -238,7 +242,11 @@ function PadStick({
     event.preventDefault();
     if (!areaRef.current) return;
     active.current = event.pointerId;
-    areaRef.current.setPointerCapture(event.pointerId);
+    try {
+      areaRef.current.setPointerCapture(event.pointerId);
+    } catch {
+      /* synthetic pointers and older engines cannot capture */
+    }
     updateFromEvent(event);
     onChangeRef.current(latest.current);
     if (timer.current) window.clearInterval(timer.current);

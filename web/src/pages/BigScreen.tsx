@@ -20,6 +20,12 @@ function withOrigin(playUrl: string): string {
   return url.toString();
 }
 
+function withSlot(playUrl: string, slot: number): string {
+  const url = new URL(withOrigin(playUrl));
+  url.searchParams.set('cpSlot', String(slot));
+  return url.toString();
+}
+
 export function BigScreen() {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
@@ -35,7 +41,11 @@ export function BigScreen() {
   const [ended, setEnded] = useState<string | null>(null);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [winner, setWinner] = useState<{ slot: number; label: string } | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const splitFrames = useRef<Map<number, HTMLIFrameElement>>(new Map());
+  const splitRef = useRef(false);
+  const [splitLoaded, setSplitLoaded] = useState<Record<number, boolean>>({});
   const stageRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const closedByUs = useRef(false);
@@ -73,6 +83,7 @@ export function BigScreen() {
     setCreateError('');
     setEnded(null);
     setRoomState(null);
+    setWinner(null);
     try {
       const result = await api.post<CreatedRoom>('/rooms', { slug: game.slug });
       setRoom(result);
@@ -109,10 +120,15 @@ export function BigScreen() {
   }, [game, createRoom]);
 
   const sendToGame = useCallback(
-    (payload: Record<string, unknown>) => {
+    (payload: Record<string, unknown>, slot?: number) => {
       if (!room?.game.playUrl) return;
       try {
         const target = new URL(room.game.playUrl).origin;
+        if (splitRef.current) {
+          const frames = slot ? [splitFrames.current.get(slot)] : Array.from(splitFrames.current.values());
+          for (const frame of frames) frame?.contentWindow?.postMessage(payload, target);
+          return;
+        }
         frameRef.current?.contentWindow?.postMessage(payload, target);
       } catch {
         /* frame not ready */
@@ -126,6 +142,64 @@ export function BigScreen() {
   const controls = useMemo(() => controlsForGame(game), [game]);
   const controlsRef = useRef(controls);
   controlsRef.current = controls;
+
+  const connectedPlayers = useMemo(
+    () => (roomState?.players ?? []).filter((player) => player.connected),
+    [roomState],
+  );
+  // Only games that cannot draw both players in one view get the two-pane
+  // layout; party games keep a single shared screen.
+  const splitMode = Boolean(controls.splitPlayers) && connectedPlayers.length >= 2 && Boolean(room?.game.playUrl);
+  splitRef.current = splitMode;
+  const splitReady = Boolean(splitLoaded[1] && splitLoaded[2]);
+
+  // Race finishes and match results come back from the game build (SDK or the
+  // injected bridge). The host turns them into the on-screen winner plate.
+  useEffect(() => {
+    const playUrl = room?.game.playUrl;
+    if (!playUrl) return;
+    let origin = '';
+    try {
+      origin = new URL(playUrl).origin;
+    } catch {
+      return;
+    }
+    const playerName = (slot: number) => {
+      const player = roomState?.players.find((entry) => entry.slot === slot);
+      return player?.nickname?.trim() || '';
+    };
+    const announce = (slot: number) => {
+      if (!Number.isFinite(slot) || slot < 1) return;
+      setWinner({ slot, label: playerName(slot) });
+      window.setTimeout(() => setWinner(null), 9000);
+    };
+    const handler = (event: MessageEvent) => {
+      if (event.origin !== origin) return;
+      const known =
+        event.source === frameRef.current?.contentWindow ||
+        Array.from(splitFrames.current.values()).some((frame) => frame?.contentWindow === event.source);
+      if (!known) return;
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'cp:game-over') {
+        const result = data.result as Record<string, unknown> | undefined;
+        const raw = result?.winner ?? result?.slot ?? result?.player;
+        const slot = typeof raw === 'string' && /^p?[12]$/i.test(raw) ? Number(raw.replace(/\D/g, '')) : Number(raw);
+        if (slot) announce(slot);
+        return;
+      }
+      if (data.type === 'cp:event') {
+        const type = String(data.eventType ?? '');
+        if (type === 'lap-complete' || type === 'race-finish' || type === 'race-result') {
+          const payload = data.payload as Record<string, unknown> | undefined;
+          const slot = Number(payload?.winner ?? payload?.slot ?? 0);
+          if (slot) announce(slot);
+        }
+      }
+    };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [room?.game.playUrl, roomState?.players]);
 
   useEffect(() => {
     if (!room) return;
@@ -159,15 +233,22 @@ export function BigScreen() {
         if (data.type === 'controller:input') {
           const incoming = data.input as Record<string, unknown> | null;
           const controls = controlsRef.current;
+          const slot = Number(data.slot ?? 1);
+          // Shared-screen two-player games give each phone its own keyboard map
+          // (Paddle Duel: W/S vs arrow keys) so both players act independently.
+          const profile =
+            slot >= 2 && controls.playerTwo
+              ? { movement: controls.playerTwo.movement, buttons: controls.playerTwo.buttons }
+              : { movement: controls.movement, buttons: controls.buttons };
           sendToGame({
             type: 'cp:input',
             playerId: data.playerId,
-            slot: data.slot,
+            slot,
             nickname: data.nickname,
             input: incoming
-              ? { ...incoming, map: controls.movement, keys: buttonKeyMap(controls) }
+              ? { ...incoming, map: profile.movement, keys: buttonKeyMap(profile) }
               : incoming,
-          });
+          }, slot);
         }
         if (data.type === 'error') {
           toast(String(data.message ?? 'The room reported an error.'), 'error');
@@ -210,33 +291,36 @@ export function BigScreen() {
 
   useEffect(() => {
     if (!roomState) return;
-    if (roomState.status === 'STARTED' && !startedRef.current) {
+    const contentReady = splitMode ? splitReady : iframeLoaded;
+    if (roomState.status === 'STARTED' && !startedRef.current && contentReady) {
       startedRef.current = true;
       sendToGame({ type: 'cp:start', players: roomState.players });
     }
-    if (roomState.status === 'STARTED') {
+    if (roomState.status === 'STARTED' && contentReady) {
       sendToGame({ type: 'cp:players', players: roomState.players });
     }
     if (roomState.status === 'ENDED' || roomState.status === 'EXPIRED') {
       setEnded(roomState.status.toLowerCase());
       sendToGame({ type: 'cp:end', reason: roomState.status.toLowerCase() });
     }
-  }, [roomState, sendToGame]);
+  }, [roomState, sendToGame, splitMode, splitReady, iframeLoaded]);
 
   useEffect(() => {
-    if (!iframeLoaded || !roomState) return;
+    const contentReady = splitMode ? splitReady : iframeLoaded;
+    if (!contentReady || !roomState) return;
     sendToGame({
       type: 'cp:session',
       room: { code: roomState.code, startedAt: roomState.startedAt },
       players: roomState.players,
       started: roomState.status === 'STARTED',
     });
-  }, [iframeLoaded, roomState, sendToGame]);
+  }, [iframeLoaded, splitMode, splitReady, roomState, sendToGame]);
 
-  const connectedPlayers = useMemo(
-    () => (roomState?.players ?? []).filter((player) => player.connected),
-    [roomState],
-  );
+  // Only games that cannot draw both players in one view get the two-pane
+  // layout; party games keep a single shared screen.
+  const playerName = (slot: number) =>
+    roomState?.players.find((player) => player.slot === slot)?.nickname ?? `Player ${slot}`;
+
 
   const start = () => {
     if (wsRef.current?.readyState !== WebSocket.OPEN) {
@@ -344,21 +428,69 @@ export function BigScreen() {
                 {roomState?.status === 'STARTED' ? <span className="badge success">In play</span> : null}
               </div>
               {room?.game.playUrl ? (
-                <iframe
-                  ref={frameRef}
-                  src={frameSrc}
-                  title={`${game.name} big screen`}
-                  allow="fullscreen; gamepad; autoplay; focus-without-user-activation"
-                  allowFullScreen
-                  sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
-                  onLoad={() => setIframeLoaded(true)}
-                />
+                splitMode ? (
+                  <div className="player-split">
+                    {[1, 2].map((slot) => (
+                      <section className="player-split-pane" key={slot}>
+                        <header className="player-split-head">
+                          <span
+                            className="player-split-tag"
+                            style={{ color: COLORS[(slot - 1) % COLORS.length], borderColor: COLORS[(slot - 1) % COLORS.length] }}
+                          >
+                            P{slot}
+                          </span>
+                          <span>{playerName(slot)}</span>
+                        </header>
+                        <div className="player-split-view">
+                          {!splitLoaded[slot] ? (
+                            <div className="player-split-wait">
+                              <div className="spinner" />
+                              <span>Loading {game.name}…</span>
+                            </div>
+                          ) : null}
+                          <iframe
+                            ref={(element) => {
+                              if (element) splitFrames.current.set(slot, element);
+                              else splitFrames.current.delete(slot);
+                            }}
+                            src={withSlot(room.game.playUrl ?? '', slot)}
+                            data-slot={slot}
+                            title={`${game.name} player ${slot}`}
+                            allow="fullscreen; gamepad; autoplay; focus-without-user-activation"
+                            allowFullScreen
+                            sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
+                            onLoad={() => setSplitLoaded((current) => ({ ...current, [slot]: true }))}
+                          />
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                ) : (
+                  <iframe
+                    ref={frameRef}
+                    src={frameSrc}
+                    title={`${game.name} big screen`}
+                    allow="fullscreen; gamepad; autoplay; focus-without-user-activation"
+                    allowFullScreen
+                    sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
+                    onLoad={() => setIframeLoaded(true)}
+                  />
+                )
               ) : (
                 <div className="host-stage-placeholder">
                   <h2>Build unavailable</h2>
                   <p>The published build for this game is missing from storage. Try again after the publisher re-uploads it.</p>
                 </div>
               )}
+              {winner ? (
+                <div className="duel-winner" role="status" aria-live="assertive">
+                  <span className="duel-winner-kicker">{game.name} · result</span>
+                  <strong style={{ color: COLORS[(winner.slot - 1) % COLORS.length] }}>
+                    Player {winner.slot} wins
+                  </strong>
+                  {winner.label ? <span className="duel-winner-name">{winner.label}</span> : null}
+                </div>
+              ) : null}
               {!room && (
                 <div className="host-stage-placeholder">
                   {creating ? (
@@ -379,8 +511,7 @@ export function BigScreen() {
                   )}
                 </div>
               )}
-              {ended ? (
-                <div className="host-stage-placeholder">
+              {ended ? (                <div className="host-stage-placeholder">
                   <h2>Room closed</h2>
                   <p>
                     {ended === 'host_ended'

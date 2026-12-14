@@ -104,11 +104,13 @@ function safeRelative(relative: string): string | null {
 
 const BRIDGE_TAG = '<script src="/__cartel/bridge.js"></script>';
 const SDK_TAG = '<script src="/sdk/cartel-play-sdk.js"></script>';
+const BOOT_TAG = '<script src="/__cartel/boot.js"></script>';
 
 function injectPlatformScripts(html: string): string {
   const tags: string[] = [];
   if (!/cartel-play-sdk\.js/i.test(html)) tags.push(SDK_TAG);
   if (!/cartel-play-bridge\.js|__cartel\/bridge\.js/i.test(html)) tags.push(BRIDGE_TAG);
+  if (!/__cartel\/boot\.js/i.test(html)) tags.push(BOOT_TAG);
   if (!tags.length) return html;
   const block = tags.join('\n');
   if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, `${block}\n</body>`);
@@ -363,6 +365,17 @@ app.get('/__cartel/bridge.js', async (_req, res, next) => {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');
     res.sendFile(path.join(process.cwd(), 'sdk', 'cartel-play-bridge.js'));
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Branded loading plate + game sign-in skip, injected with the bridge.
+app.get('/__cartel/boot.js', async (_req, res, next) => {
+  try {
+    res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.sendFile(path.join(process.cwd(), 'sdk', 'cartel-play-boot.js'));
   } catch (error) {
     next(error);
   }

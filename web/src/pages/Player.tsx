@@ -27,6 +27,16 @@ function withOrigin(playUrl: string): string {
   }
 }
 
+function withSlot(playUrl: string, slot: number): string {
+  try {
+    const url = new URL(withOrigin(playUrl));
+    url.searchParams.set('cpSlot', String(slot));
+    return url.toString();
+  } catch {
+    return playUrl;
+  }
+}
+
 export function Player() {
   const { slug = '' } = useParams();
   const [searchParams] = useSearchParams();
@@ -47,7 +57,12 @@ export function Player() {
   const [consoleStarting, setConsoleStarting] = useState(false);
   const [consoleError, setConsoleError] = useState('');
   const [consoleAutoStarted, setConsoleAutoStarted] = useState(false);
+  const [winner, setWinner] = useState<{ slot: number; lap: number | null } | null>(null);
+  const [splitLoaded, setSplitLoaded] = useState<Record<number, boolean>>({});
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const splitFrames = useRef<Map<number, HTMLIFrameElement>>(new Map());
+  const splitRef = useRef(false);
+  const splitStarted = useRef(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const loadedAt = useRef(0);
   const modeRef = useRef<PlayMode | null>(null);
@@ -60,6 +75,21 @@ export function Player() {
   }, [game, searchParams]);
 
   const controls: GameControls = useMemo(() => controlsForGame(game), [game]);
+  const connectedPhones = useMemo(
+    () => consoleSession.phones.filter((phone) => phone.connected),
+    [consoleSession.phones],
+  );
+  // A two-phone race needs two independent copies of the game, one per side.
+  // Games that already draw both players in one view (paddle duel, arena clash)
+  // do not set splitPlayers and keep the single display.
+  const splitMode =
+    Boolean(session) &&
+    playMode === 'console' &&
+    Boolean(controls.splitPlayers) &&
+    connectedPhones.length >= 2;
+  splitRef.current = splitMode;
+  const phoneName = (slot: number) =>
+    connectedPhones.find((phone) => phone.slot === slot)?.nickname ?? `Player ${slot}`;
 
   const loadGame = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -128,14 +158,22 @@ export function Player() {
   }, [consoleSession]);
 
   const sendToGame = useCallback(
-    (payload: Record<string, unknown>) => {
+    (payload: Record<string, unknown>, slot?: number) => {
       if (!session) return;
+      let target = '';
       try {
-        const target = new URL(session.playUrl).origin;
-        frameRef.current?.contentWindow?.postMessage(payload, target);
+        target = new URL(session.playUrl).origin;
       } catch {
-        /* the frame is not ready */
+        return;
       }
+      if (splitRef.current) {
+        const frames = slot
+          ? [splitFrames.current.get(slot)]
+          : Array.from(splitFrames.current.values());
+        for (const frame of frames) frame?.contentWindow?.postMessage(payload, target);
+        return;
+      }
+      frameRef.current?.contentWindow?.postMessage(payload, target);
     },
     [session],
   );
@@ -164,13 +202,24 @@ export function Player() {
     }
     const handler = (event: MessageEvent) => {
       if (event.origin !== target) return;
-      if (event.source !== frameRef.current?.contentWindow) return;
+      const known =
+        event.source === frameRef.current?.contentWindow ||
+        Array.from(splitFrames.current.values()).some((frame) => frame?.contentWindow === event.source);
+      if (!known) return;
       const data = event.data as Record<string, unknown> | null;
       if (!data || data.source !== 'cartel-game' || typeof data.type !== 'string') return;
       if (data.type === 'cp:game-ready' || data.type === 'cp:bridge-ready') setFrameLoaded(true);
       if (data.type === 'cp:score' && typeof data.score === 'number') setScore(data.score);
       if (data.type === 'cp:game-over') setGameOver(true);
-      if (data.type === 'cp:event' && data.eventType === 'panic') setPlayError('The game reported an error.');
+      if (data.type === 'cp:event') {
+        const payload = (data.payload ?? {}) as Record<string, unknown>;
+        if (data.eventType === 'race-finish') {
+          const slot = Number(payload.slot) || 1;
+          const lap = payload.laps === null || payload.laps === undefined ? null : Number(payload.laps);
+          setWinner({ slot, lap: Number.isFinite(lap) ? lap : null });
+        }
+        if (data.eventType === 'panic') setPlayError('The game reported an error.');
+      }
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
@@ -181,19 +230,24 @@ export function Player() {
   useEffect(() => {
     if (!session || playMode !== 'console') return;
     const onGameInput = (event: Event) => {
-      const input = (event as CustomEvent).detail as GamepadInput | null;
+      const input = (event as CustomEvent).detail as (GamepadInput & { slot?: number }) | null;
       if (!input || typeof input !== 'object') return;
-      sendToGame({
-        type: 'cp:virtual-input',
-        input: { ...input, map: controls.movement, keys: buttonKeyMap(controls) },
-      });
+      const slot = Number(input.slot) || 1;
+      sendToGame(
+        {
+          type: 'cp:virtual-input',
+          input: { ...input, map: controls.movement, keys: buttonKeyMap(controls) },
+        },
+        slot,
+      );
     };
     const onTap = (event: Event) => {
-      const detail = (event as CustomEvent).detail as { x?: number; y?: number } | null;
+      const detail = (event as CustomEvent).detail as { x?: number; y?: number; slot?: number } | null;
       if (!detail || typeof detail.x !== 'number' || typeof detail.y !== 'number') return;
-      sendToGame({ type: 'cp:virtual-input', input: { kind: 'pointer', phase: 'down', x: detail.x, y: detail.y } });
-      sendToGame({ type: 'cp:virtual-input', input: { kind: 'pointer', phase: 'up', x: detail.x, y: detail.y } });
-      sendToGame({ type: 'cp:virtual-input', input: { kind: 'tap', x: detail.x, y: detail.y } });
+      const slot = Number(detail.slot) || undefined;
+      sendToGame({ type: 'cp:virtual-input', input: { kind: 'pointer', phase: 'down', x: detail.x, y: detail.y } }, slot);
+      sendToGame({ type: 'cp:virtual-input', input: { kind: 'pointer', phase: 'up', x: detail.x, y: detail.y } }, slot);
+      sendToGame({ type: 'cp:virtual-input', input: { kind: 'tap', x: detail.x, y: detail.y } }, slot);
     };
     window.addEventListener('cp-console-game-input', onGameInput);
     window.addEventListener('cp-console-iframe-tap', onTap);
@@ -204,7 +258,7 @@ export function Player() {
   }, [controls, playMode, sendToGame, session]);
 
   useEffect(() => {
-    if (!session || !frameLoaded) return;
+    if (!session || !frameLoaded || splitMode) return;
     sendToGame({
       type: 'cp:session',
       mode,
@@ -212,7 +266,24 @@ export function Player() {
       players: [],
       started: true,
     });
-  }, [session, frameLoaded, mode, sendToGame]);
+  }, [session, frameLoaded, mode, sendToGame, splitMode]);
+
+  // Once both racers' frames are up, start both matches together so neither
+  // side gets a head start.
+  useEffect(() => {
+    if (!splitMode) {
+      splitStarted.current = false;
+      return;
+    }
+    if (!splitLoaded[1] || !splitLoaded[2] || splitStarted.current) return;
+    splitStarted.current = true;
+    const players = [1, 2].map((slot) => ({ slot, nickname: phoneName(slot) }));
+    for (const slot of [1, 2]) {
+      sendToGame({ type: 'cp:session', mode, room: null, players, started: true }, slot);
+      sendToGame({ type: 'cp:start', players }, slot);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [splitMode, splitLoaded, mode, sendToGame]);
 
   useEffect(() => {
     const handler = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -484,7 +555,7 @@ export function Player() {
 
       <div className={`player-stage ${isMobile ? 'player-stage-mobile' : ''}`} ref={stageRef}>
         <div
-          className="player-frame"
+          className={`player-frame ${splitMode ? 'player-frame-split' : ''}`}
           style={
             {
               '--ratio': ratioValue(ratio),
@@ -492,40 +563,91 @@ export function Player() {
             } as React.CSSProperties
           }
         >
-          {!frameLoaded ? (
-            <div className="player-loading">
-              <div>
-                <div className="spinner" />
-                <p style={{ marginTop: 12 }}>Loading {game.name}…</p>
-              </div>
+          {splitMode ? (
+            <div className="player-split">
+              {[1, 2].map((slot) => (
+                <section className="player-split-pane" key={slot}>
+                  <header className="player-split-head">
+                    <span
+                      className="player-split-tag"
+                      style={{ color: slot === 1 ? '#B9A4ED' : '#F2C879', borderColor: slot === 1 ? '#B9A4ED' : '#F2C879' }}
+                    >
+                      P{slot}
+                    </span>
+                    <span>{phoneName(slot)}</span>
+                  </header>
+                  <div className="player-split-view">
+                    {!splitLoaded[slot] ? (
+                      <div className="player-split-wait">
+                        <div className="spinner" />
+                        <span>Loading {game.name}…</span>
+                      </div>
+                    ) : null}
+                    <iframe
+                      ref={(element) => {
+                        if (element) splitFrames.current.set(slot, element);
+                        else splitFrames.current.delete(slot);
+                      }}
+                      src={withSlot(session.playUrl, slot)}
+                      data-slot={slot}
+                      title={`${game.name} player ${slot}`}
+                      allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write; focus-without-user-activation"
+                      allowFullScreen
+                      sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
+                      onLoad={() => setSplitLoaded((current) => ({ ...current, [slot]: true }))}
+                    />
+                  </div>
+                </section>
+              ))}
+              {winner ? (
+                <div className="player-split-winner" role="status" aria-live="assertive">
+                  <span>Race result</span>
+                  <strong style={{ color: winner.slot === 1 ? '#B9A4ED' : '#F2C879' }}>Player {winner.slot} wins</strong>
+                  {winner.lap ? <span>{winner.lap} laps</span> : null}
+                  <button type="button" onClick={() => setWinner(null)}>
+                    Dismiss
+                  </button>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-          {frameFailed && !frameLoaded ? (
-            <div className="player-error">
-              <h2>This game did not load</h2>
-              <p>
-                Your browser may not support this title, or the build could not be downloaded. Try reloading the
-                player, or open it in a current version of Chrome, Edge, Firefox or Safari.
-              </p>
-              <div className="inline-actions">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void start(playMode ?? 'desktop')}>
-                  Retry load
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={exit}>
-                  Exit player
-                </button>
-              </div>
-            </div>
-          ) : null}
-          <iframe
-            ref={frameRef}
-            src={frameSrc}
-            title={`${game.name} game`}
-            allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write; focus-without-user-activation"
-            allowFullScreen
-            sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
-            onLoad={() => setFrameLoaded(true)}
-          />
+          ) : (
+            <>
+              {!frameLoaded ? (
+                <div className="player-loading">
+                  <div>
+                    <div className="spinner" />
+                    <p style={{ marginTop: 12 }}>Loading {game.name}…</p>
+                  </div>
+                </div>
+              ) : null}
+              {frameFailed && !frameLoaded ? (
+                <div className="player-error">
+                  <h2>This game did not load</h2>
+                  <p>
+                    Your browser may not support this title, or the build could not be downloaded. Try reloading the
+                    player, or open it in a current version of Chrome, Edge, Firefox or Safari.
+                  </p>
+                  <div className="inline-actions">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void start(playMode ?? 'desktop')}>
+                      Retry load
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={exit}>
+                      Exit player
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              <iframe
+                ref={frameRef}
+                src={frameSrc}
+                title={`${game.name} game`}
+                allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write; focus-without-user-activation"
+                allowFullScreen
+                sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
+                onLoad={() => setFrameLoaded(true)}
+              />
+            </>
+          )}
         </div>
 
         {isMobile && !controls.nativeTouch ? (

@@ -1376,6 +1376,124 @@ p {
   display: block;
 }
 
+/* Two phones, two games: one pane per player. Only games flagged
+   `splitPlayers` (single-view racing builds) use this layout. */
+.player-split {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 6px;
+  background: #06050a;
+}
+
+.player-split-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0b0910;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.player-split-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.player-split-tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.player-split-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.player-split-view iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.player-split-wait {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+  background: #0b0910;
+}
+
+.player-split-winner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 28px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 8, 16, 0.9);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  animation: duel-winner-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.player-split-winner span {
+  font-size: 10.5px;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.player-split-winner strong {
+  font-size: clamp(26px, 4.4vw, 46px);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.player-split-winner button {
+  margin-top: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 /* Fullscreen: the game itself must own the whole screen, with no letterboxing. */
 .player-page.is-fullscreen .player-bar,
 .player-page.is-fullscreen .player-warning,
@@ -1569,6 +1687,53 @@ p {
   z-index: 3;
   display: flex;
   gap: 8px;
+}
+
+/* Race / match result plate. Sits above the game frame for a few seconds. */
+.duel-winner {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+  background: radial-gradient(60% 55% at 50% 50%, rgba(8, 6, 13, 0.72), rgba(8, 6, 13, 0.28) 70%, transparent);
+  animation: duel-winner-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.duel-winner strong {
+  font-size: clamp(28px, 6vw, 64px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+}
+
+.duel-winner-kicker {
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.duel-winner-name {
+  font-size: 14px;
+  color: var(--text);
+  opacity: 0.8;
+}
+
+@keyframes duel-winner-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .room-panel {
@@ -4170,33 +4335,78 @@ p {
   flex: 1;
   min-height: 0;
   margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Size container so the pad can fit itself to the shorter screen edge. */
+  container-type: size;
 }
 
 .remote-game .cp-pad-shell,
 .controller-page .cp-pad-shell {
-  width: 100%;
-  height: 100%;
+  /* Keep the Xbox layout's designed ratio at every screen size. Stretching a
+     width-sized pad into a short landscape height is what pushed the A button
+     outside the shell and dropped the face buttons onto RT/RB. */
+  width: min(100cqw, calc(100cqh * 1.95));
+  height: min(100cqh, calc(100cqw / 1.95));
   aspect-ratio: auto;
+  flex: none;
 }
 
-.remote-game .cp-pad-shell {
-  border-radius: 18px;
+@media (max-height: 520px) and (orientation: landscape) {
+  .remote-game .cp-pad-shell {
+    border-radius: 14px;
+  }
 }
 
-/* A phone held upright is too tall for a 1.95:1 pad; keep the pad's proportions
-   and centre it instead of stretching the sticks apart. */
+.remote-rotate-gate {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+.remote-rotate-gate strong {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.remote-rotate-gate p {
+  margin: 0;
+  max-width: 260px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.remote-rotate-gate .rotate-phone {
+  font-size: 44px;
+  line-height: 1;
+  animation: rotate-hint 2.4s ease-in-out infinite;
+}
+
+@keyframes rotate-hint {
+  0%,
+  35% {
+    transform: rotate(0deg);
+  }
+  65%,
+  100% {
+    transform: rotate(90deg);
+  }
+}
+
 @media (orientation: portrait) {
-  .remote-game .cp-pad,
-  .controller-page .cp-pad {
-    display: flex;
-    align-items: center;
+  .remote-page.is-game .remote-game .cp-pad {
+    display: none;
   }
 
-  .remote-game .cp-pad-shell,
-  .controller-page .cp-pad-shell {
-    height: auto;
-    max-height: 100%;
-    aspect-ratio: 1.95 / 1;
+  .remote-page.is-game .remote-rotate-gate {
+    display: flex;
   }
 }
 
@@ -4399,6 +4609,17 @@ body.remote-body {
   white-space: nowrap;
 }
 
+.remote-player-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
 .remote-icon-btn {
   width: 34px;
   height: 34px;
@@ -4469,6 +4690,45 @@ body.remote-body {
   font-size: 10px;
   color: var(--muted-2);
   padding: 0 4px;
+}
+
+/* Landscape phones have very little height. Drop the prose chrome so the pad
+   itself gets the pixels, and keep navigation as a slim icon row. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .remote-page.is-game .remote-game-top,
+  .remote-page.is-game .remote-game-foot,
+  .remote-page.is-game .remote-head-title > span:not(.remote-live-dot) {
+    display: none;
+  }
+
+  .remote-page.is-game .remote-head {
+    padding: 2px 10px;
+  }
+
+  .remote-page.is-game .remote-head-title strong {
+    font-size: 11px;
+  }
+
+  .remote-page.is-game .remote-icon-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .remote-page.is-game .remote-toolbar {
+    padding: 3px 9px calc(3px + env(safe-area-inset-bottom));
+  }
+
+  .remote-page.is-game .remote-tool {
+    padding: 3px 2px;
+  }
+
+  .remote-page.is-game .remote-tool span {
+    display: none;
+  }
+
+  .remote-page.is-game .remote-game {
+    padding: 6px 8px;
+  }
 }
 
 .remote-toolbar {

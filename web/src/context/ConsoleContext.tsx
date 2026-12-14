@@ -80,6 +80,7 @@ export function ConsoleManagerProvider({ children }: { children: ReactNode }) {
   const retryTimer = useRef<number | null>(null);
   const contextRef = useRef<ConsoleContextState>(INITIAL_CONTEXT);
   const cursorRef = useRef({ x: 0.5, y: 0.5 });
+  const cursorFrame = useRef<number | null>(null);
   const cursorTimer = useRef<number | null>(null);
   const rippleTimer = useRef<number | null>(null);
   const storageSession = useMemo(() => session, [session]);
@@ -112,7 +113,16 @@ export function ConsoleManagerProvider({ children }: { children: ReactNode }) {
 
   const flashCursor = useCallback((x: number, y: number) => {
     cursorRef.current = { x, y };
-    setCursor({ x, y, visible: true });
+    // Phone trackpads can emit well over 60 moves a second. Queue one React
+    // render per display frame and always draw the newest position, so the
+    // socket backlog never plays back as a lagging cursor.
+    if (cursorFrame.current === null) {
+      cursorFrame.current = window.requestAnimationFrame(() => {
+        cursorFrame.current = null;
+        const point = cursorRef.current;
+        setCursor({ x: point.x, y: point.y, visible: true });
+      });
+    }
     if (cursorTimer.current) window.clearTimeout(cursorTimer.current);
     cursorTimer.current = window.setTimeout(() => setCursor((current) => ({ ...current, visible: false })), 5000);
   }, []);
@@ -138,6 +148,7 @@ export function ConsoleManagerProvider({ children }: { children: ReactNode }) {
             detail: {
               x: rect.width ? (px - rect.left) / rect.width : 0.5,
               y: rect.height ? (py - rect.top) / rect.height : 0.5,
+              slot: Number(target.dataset.slot || 0) || undefined,
             },
           }),
         );
@@ -175,7 +186,7 @@ export function ConsoleManagerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const handleRemote = useCallback(
-    (event: Record<string, unknown>) => {
+    (event: Record<string, unknown>, slot = 1) => {
       const action = String(event.action ?? '');
       const point = cursorRef.current;
       if (action === 'pointer') {
@@ -242,7 +253,11 @@ export function ConsoleManagerProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (action === 'game-input' && event.input && typeof event.input === 'object') {
-        window.dispatchEvent(new CustomEvent('cp-console-game-input', { detail: event.input }));
+        window.dispatchEvent(
+          new CustomEvent('cp-console-game-input', {
+            detail: { ...(event.input as Record<string, unknown>), slot },
+          }),
+        );
       }
     },
     [cinema, clickAt, flashCursor, navigate, scrollHost],
@@ -297,7 +312,8 @@ export function ConsoleManagerProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (data.type === 'console:remote' && data.event) {
-          handleRemote(data.event as Record<string, unknown>);
+          const phone = data.phone as { slot?: number } | undefined;
+          handleRemote(data.event as Record<string, unknown>, Number(phone?.slot ?? 1));
           return;
         }
         if (data.type === 'console:closed') {
@@ -378,6 +394,7 @@ export function ConsoleManagerProvider({ children }: { children: ReactNode }) {
   useEffect(
     () => () => {
       if (cursorTimer.current) window.clearTimeout(cursorTimer.current);
+      if (cursorFrame.current !== null) window.cancelAnimationFrame(cursorFrame.current);
       if (rippleTimer.current) window.clearTimeout(rippleTimer.current);
     },
     [],

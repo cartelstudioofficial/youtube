@@ -15,6 +15,13 @@ export interface GameControls {
   keys: string;
   /** Game-specific words printed under the face buttons on the full pad. */
   padCaptions?: Partial<Record<'a' | 'b' | 'x' | 'y', string>>;
+  /** Keyboard map used for player two's phone when the game shares one screen. */
+  playerTwo?: {
+    movement: GameControls['movement'];
+    buttons: ControlButton[];
+  };
+  /** Two phones share the screen: render two copies of the game, one per player. */
+  splitPlayers?: boolean;
   /** The build ships its own polished touch controls, so mobile mode skips the overlay pad. */
   nativeTouch?: boolean;
 }
@@ -73,6 +80,7 @@ const PRESETS: Record<string, Partial<GameControls>> = {
     hints: 'Stick steers · A accelerate · B brake · X reset · Y camera · shoulders shift.',
     keys: 'W accelerate · A / D steer · S brake · Enter start · R reset',
     padCaptions: { a: 'Gas', b: 'Brake', x: 'Reset', y: 'Cam' },
+    splitPlayers: true,
   },
   'pelican-campus-quest': {
     layout: 'gamepad',
@@ -156,6 +164,26 @@ const PRESETS: Record<string, Partial<GameControls>> = {
     padCaptions: { a: 'Select', b: 'Cancel', x: 'Reset', y: 'UI' },
     nativeTouch: true,
   },
+  'cartel-war': {
+    layout: 'gamepad',
+    movement: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' },
+    buttons: gamepadButtons({
+      a: 'Mouse0',
+      b: 'Space',
+      x: 'KeyR',
+      y: 'KeyC',
+      lt: 'ShiftLeft',
+      rt: 'Mouse0',
+      lb: 'KeyQ',
+      rb: 'Digit1',
+      back: 'Tab',
+      start: 'Escape',
+      guide: 'KeyM',
+    }),
+    hints: 'Left stick moves · right stick looks · A fires · B jumps · X reloads · Y crouches.',
+    keys: 'WASD move · Mouse fire · Space jump · R reload · C crouch · Shift sprint',
+    padCaptions: { a: 'Fire', b: 'Jump', x: 'Reload', y: 'Crouch' },
+  },
   'arena-clash': {
     layout: 'joystick',
     movement: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' },
@@ -230,6 +258,13 @@ const PRESETS: Record<string, Partial<GameControls>> = {
       { id: 'serve', label: 'SERVE', code: 'Space' },
       { id: 'start', label: 'GO', code: 'Enter' },
     ],
+    playerTwo: {
+      movement: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' },
+      buttons: [
+        { id: 'serve', label: 'SERVE', code: 'Space' },
+        { id: 'start', label: 'GO', code: 'Enter' },
+      ],
+    },
     hints: 'Stick moves player one · SERVE starts the rally.',
     keys: 'W / S player one · Arrows player two · Space serve',
   },
@@ -274,7 +309,7 @@ export function controlMap(controls: GameControls): GameControls['movement'] {
   return controls.movement;
 }
 
-export function buttonKeyMap(controls: GameControls): Record<string, string> {
+export function buttonKeyMap(controls: Pick<GameControls, 'buttons'>): Record<string, string> {
   const map: Record<string, string> = {};
   for (const button of controls.buttons) map[button.id] = button.code;
   return map;
