@@ -59,7 +59,10 @@ function gameCsp(frameAncestors = defaultFrameAncestors()): string {
     `img-src 'self' data: blob:`,
     `media-src 'self' data: blob:`,
     `font-src 'self' data:`,
-    `connect-src 'self' blob:`,
+    // Games may ship their own backend (CARTEL WAR uses Firebase for online
+    // rooms, friend lists and player IDs); allow those endpoints while keeping
+    // everything else same-origin.
+    `connect-src 'self' blob: https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com`,
     `worker-src 'self' blob:`,
     `frame-src 'self'`,
     `frame-ancestors ${frameAncestors}`,

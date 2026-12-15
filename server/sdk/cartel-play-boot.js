@@ -26,6 +26,9 @@
     }
   }
   var cpSlot = Number(params.get('cpSlot') || 0) || 0;
+  // Only the embedded platform experience skips the game's own login. A game
+  // opened in its own browser tab keeps its sign-in so online features work.
+  var embedded = window.parent !== window;
 
   function addStyle(css) {
     var style = document.createElement('style');
@@ -119,6 +122,7 @@
   }
 
   function skipGameLogin() {
+    if (!embedded) return;
     var login = document.getElementById('login-screen');
     var guest = document.getElementById('btn-login-guest');
     if (!login || !guest) return;

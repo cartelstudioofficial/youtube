@@ -162,6 +162,17 @@ export function GameDetail() {
                     Big screen + phones
                   </Link>
                 ) : null}
+                {game.slug === 'cartel-war' && game.playerUrl ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-lg"
+                    onClick={() => window.open(game.playerUrl as string, '_blank', 'noopener')}
+                    title="Opens the game in its own tab so you can sign in and play online with friends"
+                  >
+                    <Icon name="external" size={16} />
+                    Online with friends
+                  </button>
+                ) : null}
                 <button type="button" className="btn btn-ghost btn-lg" onClick={() => setReportOpen(true)}>
                   <Icon name="flag" size={15} />
                   Report
