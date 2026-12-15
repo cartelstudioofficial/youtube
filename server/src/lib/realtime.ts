@@ -6,6 +6,7 @@ import { loadUserFromSessionToken } from './auth.js';
 import { isAllowedOrigin } from './origins.js';
 import { handleHostSocket, handlePlayerSocket } from './rooms.js';
 import { handleConsoleHostSocket, handleConsolePhoneSocket } from './console.js';
+import { verifyCartelWarToken } from './cartel-war-token.js';
 
 interface ClientMeta {
   role: string;
@@ -16,6 +17,71 @@ interface ClientMeta {
 const clients = new Map<WebSocket, ClientMeta>();
 const catalogueClients = new Set<WebSocket>();
 const userClients = new Map<string, Set<WebSocket>>();
+const cwRooms = new Map<string, Set<WebSocket>>();
+
+/** Relays CARTEL WAR room packets between the players' game tabs (cross-device online). */
+function attachCwRelay(ws: WebSocket): void {
+  const subscriptions = new Set<string>();
+  const roomCodeOf = (value: unknown): string | null => {
+    if (typeof value !== 'string') return null;
+    const code = value.trim().toUpperCase();
+    return /^[A-Z0-9]{4,12}$/.test(code) ? code : null;
+  };
+  const leaveAll = () => {
+    for (const code of subscriptions) {
+      const set = cwRooms.get(code);
+      if (!set) continue;
+      set.delete(ws);
+      if (!set.size) cwRooms.delete(code);
+    }
+    subscriptions.clear();
+  };
+  const onMessage = (raw: unknown) => {
+    let msg: { type?: unknown; roomCode?: unknown; pkt?: unknown };
+    try {
+      msg = JSON.parse(String(raw));
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
+    const code = roomCodeOf(msg.roomCode);
+    if (msg.type === 'sub' && code) {
+      let set = cwRooms.get(code);
+      if (!set) {
+        set = new Set();
+        cwRooms.set(code, set);
+      }
+      set.add(ws);
+      subscriptions.add(code);
+      return;
+    }
+    if (msg.type === 'unsub' && code) {
+      const set = cwRooms.get(code);
+      if (set) {
+        set.delete(ws);
+        if (!set.size) cwRooms.delete(code);
+      }
+      subscriptions.delete(code);
+      return;
+    }
+    if (msg.type === 'pkt' && code && subscriptions.has(code) && msg.pkt && typeof msg.pkt === 'object') {
+      const set = cwRooms.get(code);
+      if (!set) return;
+      const payload = JSON.stringify({ type: 'pkt', roomCode: code, pkt: msg.pkt });
+      for (const peer of set) {
+        if (peer === ws || peer.readyState !== WebSocket.OPEN) continue;
+        try {
+          peer.send(payload);
+        } catch {
+          /* ignore broken peer */
+        }
+      }
+    }
+  };
+  ws.on('message', onMessage);
+  ws.on('close', leaveAll);
+  ws.on('error', leaveAll);
+}
 
 function sendJson(ws: WebSocket, data: unknown): void {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
@@ -85,7 +151,7 @@ function unregister(ws: WebSocket): void {
 }
 
 export function attachRealtime(server: Server): WebSocketServer {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024, perMessageDeflate: false });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024, perMessageDeflate: false });
 
   catalogueEvents.subscribe((event) => broadcastCatalogue(event));
   userEvents.subscribe(({ userId, payload }) => notifyUser(userId, payload));
@@ -152,6 +218,17 @@ export function attachRealtime(server: Server): WebSocketServer {
 
     if (role === 'console-phone') {
       handleConsolePhoneSocket(ws, '', sendJson);
+      return;
+    }
+
+    if (role === 'cw') {
+      const identity = await verifyCartelWarToken(url.searchParams.get('token') ?? '');
+      if (!identity) {
+        ws.close(4003, 'unauthenticated');
+        return;
+      }
+      attachCwRelay(ws);
+      sendJson(ws, { type: 'cw:ready' });
       return;
     }
 

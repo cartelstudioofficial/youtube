@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
+import { clearCartelWarSessionCache } from '../lib/cw';
 import { signInWithGoogle } from '../lib/firebase';
 import type { AuthUser } from '../lib/types';
 
@@ -38,6 +39,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setCsrfReady(true);
     }
   }, []);
+
+  useEffect(() => {
+    clearCartelWarSessionCache();
+  }, [user?.id]);
 
   useEffect(() => {
     let cancelled = false;

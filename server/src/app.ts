@@ -12,6 +12,7 @@ import authRoutes from './routes/auth.js';
 import publicRoutes from './routes/public.js';
 import developerRoutes from './routes/developer.js';
 import adminRoutes from './routes/admin.js';
+import cartelWarRoutes from './routes/cartel-war.js';
 
 export function createApiApp(): express.Express {
   const app = express();
@@ -38,8 +39,8 @@ export function createApiApp(): express.Express {
     if (origin && isAllowedOrigin(origin)) {
       res.setHeader('Access-Control-Allow-Origin', normaliseOrigin(origin) ?? origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-CSRF-Token, Accept');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, Accept');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.setHeader('Vary', 'Origin');
     }
     if (req.method === 'OPTIONS') {
@@ -78,6 +79,7 @@ export function createApiApp(): express.Express {
   app.use('/api/auth', authRoutes);
   app.use('/api/developer', developerRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/cw', cartelWarRoutes);
   app.use('/api', publicRoutes);
 
   // Serve the built SPA when it exists (production and local preview).

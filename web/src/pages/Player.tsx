@@ -8,6 +8,8 @@ import { Icon } from '../components/Icons';
 import { PageLoading, ErrorState } from '../components/Skeleton';
 import { TouchGamepad, type GamepadInput } from '../components/TouchGamepad';
 import { useConsole } from '../context/ConsoleContext';
+import { useAuth } from '../context/AuthContext';
+import { cartelGameUrl, fetchCartelWarToken } from '../lib/cw';
 
 interface PlaySession {
   playSessionId: string;
@@ -17,31 +19,21 @@ interface PlaySession {
 
 type PlayMode = 'desktop' | 'mobile' | 'console';
 
-function withOrigin(playUrl: string): string {
-  try {
-    const url = new URL(playUrl);
-    url.searchParams.set('cpOrigin', window.location.origin);
-    return url.toString();
-  } catch {
-    return playUrl;
-  }
+function withOrigin(playUrl: string, token?: string | null): string {
+  return cartelGameUrl(playUrl, token ?? null);
 }
 
-function withSlot(playUrl: string, slot: number): string {
-  try {
-    const url = new URL(withOrigin(playUrl));
-    url.searchParams.set('cpSlot', String(slot));
-    return url.toString();
-  } catch {
-    return playUrl;
-  }
+function withSlot(playUrl: string, slot: number, token?: string | null): string {
+  return cartelGameUrl(playUrl, token ?? null, { cpSlot: String(slot) });
 }
 
 export function Player() {
   const { slug = '' } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const consoleSession = useConsole();
+  const [cpToken, setCpToken] = useState<string | null>(null);
   const [game, setGame] = useState<Game | null>(null);
   const [gameError, setGameError] = useState('');
   const [session, setSession] = useState<PlaySession | null>(null);
@@ -122,6 +114,20 @@ export function Player() {
   }, [loadGame]);
 
   useEffect(() => {
+    let cancelled = false;
+    if (!user) {
+      setCpToken(null);
+      return;
+    }
+    void fetchCartelWarToken().then((token) => {
+      if (!cancelled) setCpToken(token);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  useEffect(() => {
     modeRef.current = playMode;
   }, [playMode]);
 
@@ -135,6 +141,9 @@ export function Player() {
     setGameOver(false);
     setScore(null);
     try {
+      // Hand the signed-in Cartel Play account to the game before it boots.
+      const token = user ? await fetchCartelWarToken() : null;
+      setCpToken(token);
       const result = await api.post<PlaySession>(`/games/${encodeURIComponent(game.slug)}/play-sessions`, { mode });
       setSession(result);
       loadedAt.current = Date.now();
@@ -155,7 +164,7 @@ export function Player() {
     } finally {
       setStarting(false);
     }
-  }, [consoleSession, controls, game, mode]);
+  }, [consoleSession, controls, game, mode, user]);
 
   const startConsoleMode = useCallback(async () => {
     setConsoleStarting(true);
@@ -365,7 +374,7 @@ export function Player() {
     navigate(`/game/${slug}`);
   };
 
-  const frameSrc = session ? withOrigin(session.playUrl) : '';
+  const frameSrc = session ? withOrigin(session.playUrl, cpToken) : '';
   const ratio = session?.aspectRatio ?? game?.aspectRatio ?? '16 / 9';
   const isMobile = playMode === 'mobile';
   const isConsole = playMode === 'console';
@@ -601,7 +610,7 @@ export function Player() {
                         if (element) splitFrames.current.set(slot, element);
                         else splitFrames.current.delete(slot);
                       }}
-                      src={withSlot(session.playUrl, slot)}
+                      src={withSlot(session.playUrl, slot, cpToken)}
                       data-slot={slot}
                       title={`${game.name} player ${slot}`}
                       allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write; focus-without-user-activation"

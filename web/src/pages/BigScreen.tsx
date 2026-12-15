@@ -7,6 +7,8 @@ import { controlsForGame, buttonKeyMap } from '../lib/controls';
 import { Icon } from '../components/Icons';
 import { PageLoading, ErrorState } from '../components/Skeleton';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
+import { cartelGameUrl, fetchCartelWarToken } from '../lib/cw';
 
 const COLORS = ['#B9A4ED', '#F2C879', '#7ED9C3', '#F58F9A', '#8FB8FF', '#D6A6F5', '#9BE37A', '#FFB07A'];
 
@@ -14,22 +16,20 @@ function playerColor(player: RoomPlayer): string {
   return player.color || COLORS[(player.slot - 1) % COLORS.length];
 }
 
-function withOrigin(playUrl: string): string {
-  const url = new URL(playUrl);
-  url.searchParams.set('cpOrigin', window.location.origin);
-  return url.toString();
+function withOrigin(playUrl: string, token?: string | null): string {
+  return cartelGameUrl(playUrl, token ?? null);
 }
 
-function withSlot(playUrl: string, slot: number): string {
-  const url = new URL(withOrigin(playUrl));
-  url.searchParams.set('cpSlot', String(slot));
-  return url.toString();
+function withSlot(playUrl: string, slot: number, token?: string | null): string {
+  return cartelGameUrl(playUrl, token ?? null, { cpSlot: String(slot) });
 }
 
 export function BigScreen() {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const [cpToken, setCpToken] = useState<string | null>(null);
   const [game, setGame] = useState<Game | null>(null);
   const [loadingGame, setLoadingGame] = useState(true);
   const [gameError, setGameError] = useState('');
@@ -70,6 +70,20 @@ export function BigScreen() {
     },
     [slug],
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!user) {
+      setCpToken(null);
+      return;
+    }
+    void fetchCartelWarToken().then((token) => {
+      if (!cancelled) setCpToken(token);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -400,7 +414,7 @@ export function BigScreen() {
   }
 
   const ratio = room?.game.aspectRatio ?? game.aspectRatio;
-  const frameSrc = room?.game.playUrl ? withOrigin(room.game.playUrl) : '';
+  const frameSrc = room?.game.playUrl ? withOrigin(room.game.playUrl, cpToken) : '';
   const playerCount = connectedPlayers.length;
 
   return (
@@ -453,7 +467,7 @@ export function BigScreen() {
                               if (element) splitFrames.current.set(slot, element);
                               else splitFrames.current.delete(slot);
                             }}
-                            src={withSlot(room.game.playUrl ?? '', slot)}
+                            src={withSlot(room.game.playUrl ?? '', slot, cpToken)}
                             data-slot={slot}
                             title={`${game.name} player ${slot}`}
                             allow="fullscreen; gamepad; autoplay; focus-without-user-activation"

@@ -7,6 +7,7 @@ import { Icon } from '../components/Icons';
 import { PageLoading, ErrorState } from '../components/Skeleton';
 import { Modal } from '../components/Modal';
 import { useToast } from '../context/ToastContext';
+import { cartelGameUrl, fetchCartelWarToken } from '../lib/cw';
 
 const REPORT_REASONS = [
   { value: 'BROKEN', label: 'The game does not work' },
@@ -166,8 +167,25 @@ export function GameDetail() {
                   <button
                     type="button"
                     className="btn btn-secondary btn-lg"
-                    onClick={() => window.open(game.playerUrl as string, '_blank', 'noopener')}
-                    title="Opens the game in its own tab so you can sign in and play online with friends"
+                    onClick={() => {
+                      // Open synchronously so pop-up blockers allow the tab, then hand it the session.
+                      const opened = window.open('about:blank', '_blank');
+                      const target = game.playerUrl as string;
+                      void fetchCartelWarToken().then((token) => {
+                        const url = cartelGameUrl(target, token);
+                        if (opened) {
+                          try {
+                            opened.opener = null;
+                          } catch {
+                            /* ignore */
+                          }
+                          opened.location.href = url;
+                        } else {
+                          window.open(url, '_blank', 'noopener');
+                        }
+                      });
+                    }}
+                    title="Opens the game in its own tab so you can play online with friends"
                   >
                     <Icon name="external" size={16} />
                     Online with friends

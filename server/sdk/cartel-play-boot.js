@@ -26,9 +26,11 @@
     }
   }
   var cpSlot = Number(params.get('cpSlot') || 0) || 0;
-  // Only the embedded platform experience skips the game's own login. A game
-  // opened in its own browser tab keeps its sign-in so online features work.
+  // The embedded platform experience skips the game's own login. A game opened
+  // in its own tab (the "Online with friends" launch) also skips it when the
+  // platform handed over a Cartel Play token, so there is still just one sign-in.
   var embedded = window.parent !== window;
+  var hasPlatformToken = Boolean(params.get('cpToken'));
 
   function addStyle(css) {
     var style = document.createElement('style');
@@ -122,7 +124,7 @@
   }
 
   function skipGameLogin() {
-    if (!embedded) return;
+    if (!embedded && !hasPlatformToken) return;
     var login = document.getElementById('login-screen');
     var guest = document.getElementById('btn-login-guest');
     if (!login || !guest) return;

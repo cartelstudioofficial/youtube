@@ -1,5 +1,6 @@
 node_modules/
 .data/
+games/cartel-war/dist/
 storage/
 web/dist/
 server/dist/

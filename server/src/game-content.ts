@@ -52,6 +52,26 @@ function defaultFrameAncestors(): string {
 }
 
 function gameCsp(frameAncestors = defaultFrameAncestors()): string {
+  // The Cartel War build talks to the Cartel Play API + WebSocket relay on the
+  // public origin (cookies are not shared, it uses a short-lived bearer token).
+  const platformOrigins = config.isProduction ? [config.publicOrigin] : allowedOrigins;
+  const connect = new Set<string>([
+    "'self'",
+    'blob:',
+    'https://*.googleapis.com',
+    'https://*.firebaseio.com',
+    'wss://*.firebaseio.com',
+    'https://*.firebaseapp.com',
+  ]);
+  for (const origin of platformOrigins) {
+    try {
+      const url = new URL(origin);
+      connect.add(url.origin);
+      connect.add(`${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}`);
+    } catch {
+      /* ignore malformed origin */
+    }
+  }
   return [
     `default-src 'self' data: blob:`,
     `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:`,
@@ -59,10 +79,7 @@ function gameCsp(frameAncestors = defaultFrameAncestors()): string {
     `img-src 'self' data: blob:`,
     `media-src 'self' data: blob:`,
     `font-src 'self' data:`,
-    // Games may ship their own backend (CARTEL WAR uses Firebase for online
-    // rooms, friend lists and player IDs); allow those endpoints while keeping
-    // everything else same-origin.
-    `connect-src 'self' blob: https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com`,
+    `connect-src ${Array.from(connect).join(' ')}`,
     `worker-src 'self' blob:`,
     `frame-src 'self'`,
     `frame-ancestors ${frameAncestors}`,
