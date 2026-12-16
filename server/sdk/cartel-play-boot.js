@@ -31,6 +31,16 @@
   // platform handed over a Cartel Play token, so there is still just one sign-in.
   var embedded = window.parent !== window;
   var hasPlatformToken = Boolean(params.get('cpToken'));
+  var hasStoredPlatformToken = false;
+  try {
+    hasStoredPlatformToken = Boolean(window.sessionStorage.getItem('cw_cp_token_v1'));
+  } catch (err) {
+    hasStoredPlatformToken = false;
+  }
+  // When a Cartel Play token is present the game restores the cloud account
+  // itself. Clicking the in-game guest button here would race that request and
+  // could overwrite a signed-in Cartel Play profile with a local guest one.
+  var tokenPresent = hasPlatformToken || hasStoredPlatformToken;
 
   function addStyle(css) {
     var style = document.createElement('style');
@@ -124,7 +134,7 @@
   }
 
   function skipGameLogin() {
-    if (!embedded && !hasPlatformToken) return;
+    if (!embedded && !tokenPresent) return;
     var login = document.getElementById('login-screen');
     var guest = document.getElementById('btn-login-guest');
     if (!login || !guest) return;
@@ -133,6 +143,7 @@
       login.classList.remove('active');
       return;
     }
+    if (tokenPresent) return;
     if (login.classList.contains('active')) {
       try {
         guest.click();

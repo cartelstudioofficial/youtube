@@ -176,6 +176,53 @@ function presenceActive(lastSeen: number): boolean {
   return lastSeen > Date.now() - 35_000;
 }
 
+function friendEntryFromRow(row: {
+  friend_uid: string;
+  player_id: string;
+  data: unknown;
+  presence_data: unknown;
+  presence_last_seen: number | null;
+}): Record<string, unknown> {
+  const data = jsonData(row.data);
+  const pData = row.presence_data ? jsonData(row.presence_data) : {};
+  const live = Boolean(row.presence_last_seen && presenceActive(Number(row.presence_last_seen)));
+  return {
+    uid: row.friend_uid,
+    playerId: row.player_id,
+    username: String(data.callsign ?? 'OPERATOR'),
+    avatar: String(data.avatar ?? 'OP'),
+    level: Number(data.level ?? 1) || 1,
+    characterId: data.characterId ?? 'char_vanguard',
+    favoriteMap: data.favoriteMap ?? 'modern_city',
+    online: live,
+    activity: live ? String(pData.activity ?? 'In Lobby') : 'Offline',
+    wins: Number(data.careerWins ?? 0) || 0,
+    losses: Number(data.careerLosses ?? 0) || 0,
+    matchesPlayed: Number(data.matchesPlayed ?? 0) || 0,
+    kills: Number(data.careerKills ?? 0) || 0,
+  };
+}
+
+async function listFriends(userId: string): Promise<Record<string, unknown>[]> {
+  const db = await getDb();
+  const rows = await db.query<{
+    friend_uid: string;
+    player_id: string;
+    data: unknown;
+    presence_data: unknown;
+    presence_last_seen: number | null;
+  }>(
+    `SELECT f.friend_uid, p.player_id, p.data, pr.data AS presence_data, pr.last_seen AS presence_last_seen
+       FROM cw_friends f
+       JOIN cw_profiles p ON p.user_id = f.friend_uid
+       LEFT JOIN cw_presence pr ON pr.user_id = f.friend_uid
+      WHERE f.user_id = $1
+      ORDER BY f.created_at ASC`,
+    [userId],
+  );
+  return rows.rows.map(friendEntryFromRow);
+}
+
 // ---- game token for the logged-in Cartel Play browser session -----------------
 
 router.get(
@@ -221,6 +268,47 @@ router.put(
       [JSON.stringify(merged), me.uid],
     );
     res.json({ ok: true, profile: { ...merged, authMode: 'cartel' } });
+  }),
+);
+
+router.get(
+  '/players',
+  asyncHandler(async (req, res) => {
+    const me = cwUser(req);
+    const raw = String(req.query.q ?? '').trim();
+    if (raw.length < 2) {
+      res.json({ players: [] });
+      return;
+    }
+    const db = await getDb();
+    const escaped = raw.replace(/[%_\\]/g, '\\$&');
+    const rows = await db.query<{
+      user_id: string;
+      player_id: string;
+      data: unknown;
+      presence_data: unknown;
+      presence_last_seen: number | null;
+    }>(
+      `SELECT p.user_id, p.player_id, p.data, pr.data AS presence_data, pr.last_seen AS presence_last_seen
+         FROM cw_profiles p
+         LEFT JOIN cw_presence pr ON pr.user_id = p.user_id
+        WHERE p.user_id <> $3
+          AND (p.player_id = $1 OR COALESCE(p.data->>'callsign', '') ILIKE $2 ESCAPE '\\')
+        ORDER BY p.updated_at DESC
+        LIMIT 12`,
+      [raw.toUpperCase(), `%${escaped}%`, me.uid],
+    );
+    res.json({
+      players: rows.rows.map((row) => ({
+        ...friendEntryFromRow({
+          friend_uid: row.user_id,
+          player_id: row.player_id,
+          data: row.data,
+          presence_data: row.presence_data,
+          presence_last_seen: row.presence_last_seen,
+        }),
+      })),
+    });
   }),
 );
 
@@ -272,6 +360,30 @@ router.post(
     const db = await getDb();
     const target = await db.query('SELECT 1 FROM cw_profiles WHERE user_id = $1', [body.toUid]);
     if (!target.rows.length) throw new ApiError(404, 'That player has not opened CARTEL WAR yet.', 'not_found');
+    const already = await db.query('SELECT 1 FROM cw_friends WHERE user_id = $1 AND friend_uid = $2', [
+      me.uid,
+      body.toUid,
+    ]);
+    if (already.rows.length) {
+      res.json({ ok: true, alreadyFriends: true });
+      return;
+    }
+    // If the other player already sent us a request, accept it right away.
+    const reverseId = `${body.toUid}_${me.uid}`;
+    const reverse = await db.query<{ id: string }>(
+      "SELECT id FROM cw_friend_requests WHERE id = $1 AND status = 'pending'",
+      [reverseId],
+    );
+    if (reverse.rows.length) {
+      await db.query(
+        `INSERT INTO cw_friends (user_id, friend_uid) VALUES ($1, $2), ($2, $1)
+         ON CONFLICT DO NOTHING`,
+        [me.uid, body.toUid],
+      );
+      await db.query('DELETE FROM cw_friend_requests WHERE id IN ($1, $2)', [reverseId, `${me.uid}_${body.toUid}`]);
+      res.json({ ok: true, autoAccepted: true });
+      return;
+    }
     const profile = await ensureProfile(me.uid, me.displayName);
     const now = Date.now();
     const id = `${me.uid}_${body.toUid}`;
@@ -296,6 +408,40 @@ router.post(
   }),
 );
 
+router.post(
+  '/friend-requests/:id/accept',
+  asyncHandler(async (req, res) => {
+    const me = cwUser(req);
+    const id = cleanText(req.params.id ?? '', 160);
+    const db = await getDb();
+    const rows = await db.query<{ id: string; from_uid: string; to_uid: string }>(
+      "SELECT id, from_uid, to_uid FROM cw_friend_requests WHERE id = $1 AND to_uid = $2 AND status = 'pending'",
+      [id, me.uid],
+    );
+    const request = rows.rows[0];
+    if (!request) throw new ApiError(404, 'That friend request is no longer available.', 'not_found');
+    const fromProfile = await ensureProfile(request.from_uid, 'OPERATOR');
+    await ensureProfile(me.uid, me.displayName);
+    await db.query(
+      `INSERT INTO cw_friends (user_id, friend_uid) VALUES ($1, $2), ($2, $1)
+       ON CONFLICT DO NOTHING`,
+      [me.uid, request.from_uid],
+    );
+    await db.query('DELETE FROM cw_friend_requests WHERE id IN ($1, $2)', [
+      id,
+      `${request.from_uid}_${me.uid}`,
+    ]);
+    res.json({
+      ok: true,
+      friend: {
+        uid: request.from_uid,
+        playerId: fromProfile.playerId,
+        username: String(fromProfile.data.callsign ?? 'OPERATOR'),
+      },
+    });
+  }),
+);
+
 router.delete(
   '/friend-requests/:id',
   asyncHandler(async (req, res) => {
@@ -303,6 +449,28 @@ router.delete(
     const id = cleanText(req.params.id ?? '', 160);
     const db = await getDb();
     await db.query('DELETE FROM cw_friend_requests WHERE id = $1 AND to_uid = $2', [id, me.uid]);
+    res.json({ ok: true });
+  }),
+);
+
+router.delete(
+  '/friends/:playerId',
+  asyncHandler(async (req, res) => {
+    const me = cwUser(req);
+    const playerId = String(req.params.playerId ?? '').trim().toUpperCase();
+    if (!PLAYER_ID_RE.test(playerId)) throw new ApiError(404, 'Player not found.', 'not_found');
+    const db = await getDb();
+    const rows = await db.query<{ user_id: string }>('SELECT user_id FROM cw_profiles WHERE player_id = $1', [
+      playerId,
+    ]);
+    const friendUid = rows.rows[0]?.user_id;
+    if (friendUid) {
+      await db.query(
+        `DELETE FROM cw_friends
+          WHERE (user_id = $1 AND friend_uid = $2) OR (user_id = $2 AND friend_uid = $1)`,
+        [me.uid, friendUid],
+      );
+    }
     res.json({ ok: true });
   }),
 );
@@ -368,8 +536,8 @@ router.get(
     const now = Date.now();
 
     const presenceRows = await db.query<{ data: unknown; last_seen: number }>(
-      'SELECT data, last_seen FROM cw_presence WHERE last_seen > $1 ORDER BY last_seen DESC LIMIT 200',
-      [now - 35_000],
+      'SELECT data, last_seen FROM cw_presence WHERE last_seen > $1 AND user_id <> $2 ORDER BY last_seen DESC LIMIT 200',
+      [now - 35_000, me.uid],
     );
     const presence = presenceRows.rows.map((row) => {
       const data = jsonData(row.data);
@@ -403,7 +571,9 @@ router.get(
       return { ...data, id: String(data.id ?? '') };
     });
 
-    res.json({ presence, rooms, invites, friendRequests, at: now });
+    const friends = await listFriends(me.uid);
+
+    res.json({ presence, rooms, invites, friendRequests, friends, at: now });
   }),
 );
 

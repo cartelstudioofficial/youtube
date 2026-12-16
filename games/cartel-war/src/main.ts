@@ -135,13 +135,14 @@ async function bootstrap(): Promise<void> {
   let profile: PlayerProfile = structuredClone(DEFAULT_PROFILE);
   hud.syncProfile(profile);
 
-  // Preload all map assets, weapons, 5 original human character GLBs, and Rapier WASM in parallel
+  // Rapier (physics WASM) loads in the background; menus and online play do not wait for it.
+  void physics.init();
+  // Preload all map assets, weapons, 5 original human character GLBs in parallel
   const remotePlayers = new RemotePlayerManager(scene, []);
   await Promise.all([
     mapManager.preload(gltfLoader),
     viewmodel.loadModels(gltfLoader),
     remotePlayers.loadTemplates(gltfLoader),
-    physics.init(),
   ]);
 
   let mapData: MapRuntimeData = mapManager.loadMap('modern_city');
@@ -310,9 +311,11 @@ async function bootstrap(): Promise<void> {
   const refreshCombinedOnlinePlayers = () => {
     const byId = new Map<string, OnlinePlayerPresence>();
     for (const p of cloudPresenceList) {
+      if (p.playerId === profile.playerId) continue;
       byId.set(p.playerId, p);
     }
     for (const peer of net.getOnlinePeers()) {
+      if (peer.playerId === profile.playerId) continue;
       if (!byId.has(peer.playerId)) {
         byId.set(peer.playerId, {
           uid: peer.uid ?? peer.playerId,
@@ -380,16 +383,33 @@ async function bootstrap(): Promise<void> {
       }
     },
     onCloudFriendRequests: (reqs) => {
-      let added = false;
-      for (const req of reqs) {
-        if (profile.blockedIds.includes(req.fromPlayerId)) continue;
-        if (profile.friends.some((f) => f.playerId === req.fromPlayerId)) continue;
+      if (profile.authMode !== 'cartel') return;
+      const next = reqs.filter(
+        (req) =>
+          !profile.blockedIds.includes(req.fromPlayerId) &&
+          !profile.friends.some((f) => f.playerId === req.fromPlayerId)
+      );
+      for (const req of next) {
         if (profile.incomingRequests.some((r) => r.fromPlayerId === req.fromPlayerId)) continue;
-        profile.incomingRequests.unshift(req);
-        added = true;
         hud.showToast('NEW FRIEND REQUEST', `${req.fromUsername} (${req.fromPlayerId}) sent you a friend request.`);
       }
-      if (added) {
+      const prevKey = JSON.stringify(profile.incomingRequests.map((r) => [r.id, r.fromPlayerId]).sort());
+      const nextKey = JSON.stringify(next.map((r) => [r.id, r.fromPlayerId]).sort());
+      if (prevKey !== nextKey) {
+        profile.incomingRequests = next;
+        void saveProfile(profile);
+        hud.syncProfile(profile);
+      }
+    },
+    onCloudFriends: (friends) => {
+      if (profile.authMode !== 'cartel') return;
+      const next = friends.map((f) => ({ ...f }));
+      const sig = (list: typeof next) =>
+        JSON.stringify(
+          list.map((f) => [f.playerId, f.username, f.avatar, f.level, f.online, f.activity, f.wins, f.kills])
+        );
+      if (sig(profile.friends) !== sig(next)) {
+        profile.friends = next;
         void saveProfile(profile);
         hud.syncProfile(profile);
       }
@@ -980,7 +1000,13 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    // 2. Restore existing Google Auth session for returning players
+    // 2. Restore existing Cartel Play session for returning players. With a
+    // platform token the player is already signed in, so show the title right
+    // away and swap in the cloud profile once it arrives instead of leaving the
+    // game's own login screen up during a slow request.
+    if (firebase.getSession() && screen === 'login') {
+      navigateTo('title');
+    }
     const restored = await firebase.restoreAuthSession(profile);
     if (restored?.ok) {
       profile = restored.profile;
@@ -989,9 +1015,13 @@ async function bootstrap(): Promise<void> {
       void saveProfile(profile);
       hud.syncProfile(profile);
       hud.setLoginNotice('');
+      refreshCombinedOnlinePlayers();
       if (screen === 'login') {
         navigateTo('title');
       }
+    } else if (firebase.getSession()) {
+      hud.setLoginNotice('Could not reach Cartel Play. Check your connection and try again.', true, true);
+      hud.showToast('CARTEL PLAY OFFLINE', 'Could not reach Cartel Play. Check your connection and reload.');
     }
   });
   registerAutoSave(() => profile);
@@ -1147,6 +1177,11 @@ async function bootstrap(): Promise<void> {
 
     onRefreshPublicRooms: () => net.requestPublicRooms(),
 
+    onRefreshOnlinePlayers: () => {
+      if (firebase.isCloudConnected()) void firebase.refreshNow();
+      refreshCombinedOnlinePlayers();
+    },
+
     onCreatePrivateRoom: (opts) => {
       sound.unlock();
       sound.play('ui', 0.75);
@@ -1246,7 +1281,11 @@ async function bootstrap(): Promise<void> {
       }
       const inv = net.sendRoomInvite(friend.playerId);
       if (inv && friend.uid) {
-        void firebase.sendCloudRoomInvite(friend.uid, inv);
+        const ok = await firebase.sendCloudRoomInvite(friend.uid, inv);
+        if (!ok && firebase.isCloudConnected()) {
+          hud.showToast('INVITE NOT DELIVERED', `Could not reach ${friend.username}. Share room code ${net.getRoom()?.roomCode ?? ''} instead.`);
+          return;
+        }
       }
       hud.showToast('INVITATION SENT', `Invited ${friend.username} (${friend.playerId}) directly to room ${net.getRoom()?.roomCode ?? ''}.`);
     },
@@ -1256,30 +1295,90 @@ async function bootstrap(): Promise<void> {
       void net.joinByRoomCode(invite.roomCode, '', true);
     },
 
-    onSearchPlayer: async (pid) => {
-      const localPeer = net.getOnlinePeers().find((p) => p.playerId === pid);
-      if (localPeer) return localPeer;
-      return await firebase.searchPlayerById(pid);
+    onSearchPlayers: async (query) => {
+      const q = query.trim().toUpperCase();
+      const out: FriendEntry[] = [];
+      const seen = new Set<string>();
+      const add = (p: FriendEntry) => {
+        if (!p.playerId || seen.has(p.playerId)) return;
+        seen.add(p.playerId);
+        out.push(p);
+      };
+      for (const peer of net.getOnlinePeers()) {
+        if (peer.playerId === q || peer.username.toUpperCase().includes(q)) add(peer);
+      }
+      const cloud = await firebase.searchPlayers(query);
+      for (const p of cloud) {
+        if (p.playerId === profile.playerId) continue;
+        add(p);
+      }
+      return out;
     },
 
-    onSendFriendRequest: (target) => {
+    onSendFriendRequest: async (target) => {
       sound.play('ui', 0.6);
-      if (target.playerId === profile.playerId) return;
-      if (profile.friends.some((f) => f.playerId === target.playerId)) return;
-      net.sendFriendRequest(target.playerId);
-      if (target.uid) {
-        void firebase.sendCloudFriendRequest(target.uid, profile);
+      if (target.playerId === profile.playerId) return 'You cannot add yourself.';
+      if (profile.friends.some((f) => f.playerId === target.playerId)) {
+        return `${target.username} (${target.playerId}) is already in your friends list.`;
       }
+      net.sendFriendRequest(target.playerId);
+      if (firebase.isCloudConnected() && target.uid) {
+        const result = await firebase.sendCloudFriendRequest(target.uid, profile);
+        if (result === 'failed') {
+          hud.showToast('REQUEST FAILED', 'Could not send friend request. Check your connection and try again.');
+          return 'Could not send friend request. Please try again.';
+        }
+        if (result === 'sent') {
+          hud.showToast('FRIEND REQUEST SENT', `${target.username} (${target.playerId}) will get your request.`);
+          return `Friend request sent to ${target.username} (${target.playerId}).`;
+        }
+        if (!profile.friends.some((f) => f.playerId === target.playerId)) {
+          profile.friends.push({ ...target, online: true, activity: target.activity ?? 'In Lobby', wins: target.wins ?? 0, kills: target.kills ?? 0 });
+        }
+        void saveProfile(profile);
+        hud.syncProfile(profile);
+        hud.showToast('FRIEND ADDED', `You and ${target.username} (${target.playerId}) are now friends.`);
+        await firebase.refreshNow();
+        return `You and ${target.username} (${target.playerId}) are now friends.`;
+      }
+      // Local/offline fallback: same-browser peers only.
       profile.friends.push({ ...target });
       void saveProfile(profile);
       hud.syncProfile(profile);
+      return `Friend request sent to ${target.username} (${target.playerId}).`;
     },
 
-    onAcceptFriendRequest: (reqId) => {
+    onAcceptFriendRequest: async (reqId) => {
       const idx = profile.incomingRequests.findIndex((r) => r.id === reqId);
       if (idx === -1) return;
-      const req = profile.incomingRequests.splice(idx, 1)[0];
-      void firebase.resolveFriendRequest(reqId);
+      const req = profile.incomingRequests[idx];
+      if (firebase.isCloudConnected()) {
+        const ok = await firebase.acceptCloudFriendRequest(reqId);
+        if (ok && !profile.friends.some((f) => f.playerId === req.fromPlayerId)) {
+          profile.friends.push({
+            uid: req.fromUid,
+            playerId: req.fromPlayerId,
+            username: req.fromUsername,
+            avatar: req.fromAvatar,
+            level: req.fromLevel,
+            online: true,
+            activity: 'In Lobby',
+            wins: 0,
+            kills: 0,
+          });
+        }
+        profile.incomingRequests = profile.incomingRequests.filter((r) => r.id !== reqId);
+        void saveProfile(profile);
+        hud.syncProfile(profile);
+        if (ok) {
+          hud.showToast('FRIEND ADDED', `${req.fromUsername} (${req.fromPlayerId}) is now your friend.`);
+        } else {
+          hud.showToast('REQUEST UPDATED', `${req.fromUsername} is no longer pending. Friends list refreshed.`);
+        }
+        await firebase.refreshNow();
+        return;
+      }
+      profile.incomingRequests.splice(idx, 1);
       if (!profile.friends.some((f) => f.playerId === req.fromPlayerId)) {
         profile.friends.push({
           uid: req.fromUid,
@@ -1305,6 +1404,7 @@ async function bootstrap(): Promise<void> {
     },
 
     onRemoveFriend: (pid) => {
+      void firebase.removeCloudFriend(pid);
       profile.friends = profile.friends.filter((f) => f.playerId !== pid);
       void saveProfile(profile);
       hud.syncProfile(profile);
@@ -1312,6 +1412,7 @@ async function bootstrap(): Promise<void> {
 
     onBlockPlayer: (pid) => {
       if (!profile.blockedIds.includes(pid)) profile.blockedIds.push(pid);
+      void firebase.removeCloudFriend(pid);
       profile.friends = profile.friends.filter((f) => f.playerId !== pid);
       profile.incomingRequests = profile.incomingRequests.filter((r) => r.fromPlayerId !== pid);
       void saveProfile(profile);

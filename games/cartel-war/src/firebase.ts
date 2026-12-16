@@ -26,7 +26,7 @@ import { hydrateProfile } from './platform';
 
 const CP_TOKEN_KEY = 'cw_cp_token_v1';
 const LEGACY_SESSION_KEY = 'cw_fb_session_v1';
-const REQUEST_TIMEOUT_MS = 8000;
+const REQUEST_TIMEOUT_MS = 15000;
 
 interface CpTokenPayload {
   sub: string;
@@ -58,7 +58,6 @@ export interface GoogleAuthResult {
   message: string;
   usedCloud: boolean;
   redirecting?: boolean;
-  redirecting?: boolean;
   reason?: 'iframe_blocked' | 'offline' | 'unauthorized_domain' | 'provider_disabled' | 'cancelled' | 'error';
   canOpenNewTab?: boolean;
 }
@@ -67,6 +66,7 @@ export interface FirebaseCallbacks {
   onPresenceList: (players: OnlinePlayerPresence[]) => void;
   onCloudInvites: (invites: RoomInvite[]) => void;
   onCloudFriendRequests: (reqs: FriendRequest[]) => void;
+  onCloudFriends: (friends: FriendEntry[]) => void;
   onCloudRooms: (rooms: PublicRoomSummary[]) => void;
   onCloudStatus: (connected: boolean, label: string) => void;
 }
@@ -193,6 +193,7 @@ export class FirebaseService {
   private pollTimer: number | null = null;
   private presenceTimer: number | null = null;
   private activeProfile: PlayerProfile | null = null;
+  private restorePromise: Promise<GoogleAuthResult | null> | null = null;
   private readonly callbacks: FirebaseCallbacks;
 
   constructor(callbacks: FirebaseCallbacks) {
@@ -263,23 +264,40 @@ export class FirebaseService {
 
   public async restoreAuthSession(currentLocalProfile: PlayerProfile): Promise<GoogleAuthResult | null> {
     if (!this.session || this.session.authMode !== 'cartel') return null;
-    try {
-      const loaded = await this.loadCloudProfile(currentLocalProfile);
-      this.cloudReachable = true;
-      this.activeProfile = loaded;
-      this.startCloudLoops();
-      this.callbacks.onCloudStatus(true, 'CARTEL PLAY ONLINE');
-      return {
-        ok: true,
-        profile: loaded,
-        message: `Signed in with Cartel Play as ${loaded.callsign} (${loaded.playerId})`,
-        usedCloud: true,
-      };
-    } catch {
-      this.cloudReachable = false;
-      this.callbacks.onCloudStatus(false, 'CARTEL PLAY OFFLINE');
-      return null;
+    // Boot, sign-in and a manual guest click can ask for the same session at
+    // once; share one request so a late failure can never replace a profile
+    // that already signed in.
+    if (!this.restorePromise) {
+      this.restorePromise = this.doRestoreAuthSession(currentLocalProfile).finally(() => {
+        this.restorePromise = null;
+      });
     }
+    return this.restorePromise;
+  }
+
+  private async doRestoreAuthSession(currentLocalProfile: PlayerProfile): Promise<GoogleAuthResult | null> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const loaded = await this.loadCloudProfile(currentLocalProfile);
+        this.cloudReachable = true;
+        this.activeProfile = loaded;
+        this.startCloudLoops();
+        this.callbacks.onCloudStatus(true, 'CARTEL PLAY ONLINE');
+        return {
+          ok: true,
+          profile: loaded,
+          message: `Signed in with Cartel Play as ${loaded.callsign} (${loaded.playerId})`,
+          usedCloud: true,
+        };
+      } catch {
+        if (attempt === 0) {
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 700));
+        }
+      }
+    }
+    this.cloudReachable = false;
+    this.callbacks.onCloudStatus(false, 'CARTEL PLAY OFFLINE');
+    return null;
   }
 
   private async loadCloudProfile(fallbackLocal: PlayerProfile): Promise<PlayerProfile> {
@@ -403,16 +421,61 @@ export class FirebaseService {
     }
   }
 
-  public async sendCloudFriendRequest(targetUid: string, _fromProfile: PlayerProfile): Promise<boolean> {
-    if (!this.cloudReachable || !this.session || !targetUid || targetUid === this.session.uid) return false;
+  /** Search registered players by exact Player ID or callsign (case-insensitive). */
+  public async searchPlayers(query: string): Promise<FriendEntry[]> {
+    if (!this.cloudReachable || !this.session) return [];
+    const clean = query.trim();
+    if (!clean) return [];
+    try {
+      const resp = await this.apiFetch(`/players?q=${encodeURIComponent(clean)}`);
+      if (!resp.ok) return [];
+      const body = (await resp.json()) as { players?: FriendEntry[] } | FriendEntry[];
+      return Array.isArray(body) ? body : Array.isArray(body.players) ? body.players : [];
+    } catch {
+      return [];
+    }
+  }
+
+  public async sendCloudFriendRequest(
+    targetUid: string,
+    _fromProfile: PlayerProfile,
+  ): Promise<'sent' | 'autoAccepted' | 'alreadyFriends' | 'failed'> {
+    if (!this.cloudReachable || !this.session || !targetUid || targetUid === this.session.uid) return 'failed';
     try {
       const resp = await this.apiFetch('/friend-requests', {
         method: 'POST',
         body: JSON.stringify({ toUid: targetUid }),
       });
+      if (!resp.ok) return 'failed';
+      const body = (await resp.json().catch(() => ({}))) as { autoAccepted?: boolean; alreadyFriends?: boolean };
+      if (body.alreadyFriends) return 'alreadyFriends';
+      if (body.autoAccepted) return 'autoAccepted';
+      return 'sent';
+    } catch {
+      return 'failed';
+    }
+  }
+
+  /** Accepts an incoming request on the server; creates a mutual friendship. */
+  public async acceptCloudFriendRequest(requestId: string): Promise<boolean> {
+    if (!this.cloudReachable || !this.session || !requestId) return false;
+    try {
+      const resp = await this.apiFetch(`/friend-requests/${encodeURIComponent(requestId)}/accept`, {
+        method: 'POST',
+      });
       return resp.ok;
     } catch {
       return false;
+    }
+  }
+
+  /** Removes a friendship from both sides on the server. */
+  public async removeCloudFriend(playerId: string): Promise<void> {
+    if (!this.cloudReachable || !this.session || !playerId) return;
+    try {
+      await this.apiFetch(`/friends/${encodeURIComponent(playerId)}`, { method: 'DELETE' });
+    } catch {
+      /* ignore */
     }
   }
 
@@ -423,6 +486,11 @@ export class FirebaseService {
     } catch {
       /* ignore */
     }
+  }
+
+  /** Force an immediate /state poll (e.g. right after accepting a request). */
+  public async refreshNow(): Promise<void> {
+    await this.pollCloudState();
   }
 
   public async sendCloudRoomInvite(targetUid: string, invite: RoomInvite): Promise<boolean> {
@@ -537,7 +605,7 @@ export class FirebaseService {
     void this.pushPresence();
     void this.pollCloudState();
     this.presenceTimer = window.setInterval(() => void this.pushPresence(), 15_000);
-    this.pollTimer = window.setInterval(() => void this.pollCloudState(), 6_000);
+    this.pollTimer = window.setInterval(() => void this.pollCloudState(), 4_000);
   }
 
   private stopCloudLoops(): void {
@@ -561,15 +629,15 @@ export class FirebaseService {
         rooms?: PublicRoomSummary[];
         invites?: RoomInvite[];
         friendRequests?: FriendRequest[];
+        friends?: FriendEntry[];
       };
       this.callbacks.onPresenceList(Array.isArray(data.presence) ? data.presence : []);
       this.callbacks.onCloudRooms(Array.isArray(data.rooms) ? data.rooms : []);
       if (Array.isArray(data.invites) && data.invites.length > 0) {
         this.callbacks.onCloudInvites(data.invites);
       }
-      if (Array.isArray(data.friendRequests) && data.friendRequests.length > 0) {
-        this.callbacks.onCloudFriendRequests(data.friendRequests);
-      }
+      this.callbacks.onCloudFriendRequests(Array.isArray(data.friendRequests) ? data.friendRequests : []);
+      this.callbacks.onCloudFriends(Array.isArray(data.friends) ? data.friends : []);
     } catch {
       /* ignore transient network failure */
     }

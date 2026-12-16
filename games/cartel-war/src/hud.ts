@@ -94,6 +94,7 @@ export interface HudHandlers {
   onQuickPlayStart: (config: TdmConfigId, mapId: MapId) => void;
   onQuickPlayCancel: () => void;
   onRefreshPublicRooms: () => void;
+  onRefreshOnlinePlayers: () => void;
   onCreatePrivateRoom: (opts: { roomName: string; config: TdmConfigId; mapId: MapId; password: string }) => void;
   onJoinRoom: (code: string, password: string) => void;
   onStartOffline: (opts: OfflineMatchOptions) => void;
@@ -105,8 +106,8 @@ export interface HudHandlers {
   onLeaveLobby: () => void;
   onInviteFriend: (friend: FriendEntry) => void;
   onAcceptRoomInvite: (invite: RoomInvite) => void;
-  onSearchPlayer: (playerId: string) => Promise<FriendEntry | null>;
-  onSendFriendRequest: (target: FriendEntry) => void;
+  onSearchPlayers: (query: string) => Promise<FriendEntry[]>;
+  onSendFriendRequest: (target: FriendEntry) => Promise<string>;
   onAcceptFriendRequest: (reqId: string) => void;
   onRejectFriendRequest: (reqId: string) => void;
   onRemoveFriend: (playerId: string) => void;
@@ -224,6 +225,7 @@ export class HudController {
   private currentProfile: PlayerProfile | null = null;
   private currentRoom: RoomState | null = null;
   private onlinePlayers: OnlinePlayerPresence[] = [];
+  private readonly sentRequestIds = new Set<string>();
   private cloudLeaderboard: LeaderboardRow[] = [];
   private handlers: HudHandlers | null = null;
 
@@ -336,9 +338,14 @@ export class HudController {
     document.getElementById('btn-home-online-pill')?.addEventListener('click', () => {
       handlers.onNavigate('friends');
       document.querySelector<HTMLButtonElement>('#friends-tabs [data-ftab="online_players"]')?.click();
+      handlers.onRefreshOnlinePlayers();
     });
     document.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((btn) => {
-      btn.addEventListener('click', () => handlers.onNavigate(btn.dataset.nav as ScreenState));
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.nav as ScreenState;
+        handlers.onNavigate(target);
+        if (target === 'friends') handlers.onRefreshOnlinePlayers();
+      });
     });
     document.querySelectorAll<HTMLButtonElement>('[data-back]').forEach((btn) => {
       btn.addEventListener('click', () => handlers.onNavigate(btn.dataset.back as ScreenState));
@@ -358,7 +365,10 @@ export class HudController {
       if (tab === 'friends' && this.currentProfile) this.renderOnlineFriends(this.currentProfile);
     });
     this.wireTabs('#friends-tabs .tab-btn', 'ftab', '[data-fpane]', (tab) => {
-      if (tab === 'online_players') this.renderOnlinePlayersList();
+      if (tab === 'online_players') {
+        this.renderOnlinePlayersList();
+        handlers.onRefreshOnlinePlayers();
+      }
     });
     this.wireTabs('#settings-tabs .tab-btn', 'settab', '[data-setpane]');
 
@@ -482,37 +492,51 @@ export class HudController {
       this.showNotice(`Copied Player ID ${this.currentProfile.playerId}`);
     });
     document.getElementById('btn-search-pid')!.addEventListener('click', async () => {
-      const query = (document.getElementById('input-search-pid') as HTMLInputElement).value.trim().toUpperCase();
+      const rawQuery = (document.getElementById('input-search-pid') as HTMLInputElement).value.trim();
+      const query = rawQuery.toUpperCase();
       const resEl = document.getElementById('friend-search-result')!;
-      if (!/^CW-\d{5,6}$/.test(query)) {
-        resEl.innerHTML = `<div class="notice-bar error">Enter an exact Player ID (e.g. CW-48291).</div>`;
+      if (rawQuery.length < 2) {
+        resEl.innerHTML = `<div class="notice-bar error">Enter a Player ID (e.g. CW-48291) or a username to search.</div>`;
         return;
       }
       if (this.currentProfile && query === this.currentProfile.playerId) {
         resEl.innerHTML = `<div class="notice-bar error">You cannot add yourself.</div>`;
         return;
       }
-      resEl.innerHTML = `<div class="notice-bar">Searching registered players for ${escapeHtml(query)}...</div>`;
-      const match = await handlers.onSearchPlayer(query);
-      if (!match) {
-        resEl.innerHTML = `<div class="empty-state">No registered player found with ID ${escapeHtml(query)}. Make sure your friend has signed in and shared their exact Player ID.</div>`;
+      resEl.innerHTML = `<div class="notice-bar">Searching players for ${escapeHtml(rawQuery)}...</div>`;
+      const results = await handlers.onSearchPlayers(rawQuery);
+      if (!results.length) {
+        resEl.innerHTML = `<div class="empty-state">No registered player found for "${escapeHtml(rawQuery)}". Ask your friend to open CARTEL WAR with their Cartel Play account, then search their username or exact Player ID (e.g. CW-48291).</div>`;
         return;
       }
-      const alreadyFriend = this.currentProfile?.friends.some((f) => f.playerId === match.playerId);
-      resEl.innerHTML = `
-        <div class="list-row">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <div class="avatar-chip">${escapeHtml(match.avatar)}</div>
-            <div>
-              <div><strong>${escapeHtml(match.username)}</strong> <span class="badge">LVL ${match.level}</span> <span class="badge ${match.online ? 'online' : 'offline'}">${escapeHtml(match.activity)}</span></div>
-              <div style="font-size:11px; color:var(--text-muted);">${escapeHtml(match.playerId)} • ${match.wins} Wins • ${match.kills} Kills</div>
+      const byPid = new Map(results.map((r) => [r.playerId, r]));
+      resEl.innerHTML = results
+        .map((match) => {
+          const alreadyFriend = this.currentProfile?.friends.some((f) => f.playerId === match.playerId);
+          const alreadyRequested = this.currentProfile?.incomingRequests.some((r) => r.fromPlayerId === match.playerId);
+          return `<div class="list-row">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="avatar-chip">${escapeHtml(match.avatar)}</div>
+              <div>
+                <div><strong>${escapeHtml(match.username)}</strong> <span class="badge">LVL ${match.level}</span> <span class="badge ${match.online ? 'online' : 'offline'}">${escapeHtml(match.online ? match.activity : 'Offline')}</span></div>
+                <div style="font-size:11px; color:var(--text-muted);">${escapeHtml(match.playerId)} • ${match.wins} Wins • ${match.kills} Kills</div>
+              </div>
             </div>
-          </div>
-          <button class="btn-primary" id="btn-send-fr" type="button" ${alreadyFriend ? 'disabled' : ''}>${alreadyFriend ? 'ALREADY FRIENDS' : 'ADD FRIEND'}</button>
-        </div>`;
-      document.getElementById('btn-send-fr')?.addEventListener('click', () => {
-        handlers.onSendFriendRequest(match);
-        resEl.innerHTML = `<div class="notice-bar">Friend request sent to ${escapeHtml(match.username)} (${escapeHtml(match.playerId)}).</div>`;
+            <button class="btn-primary btn-send-fr" data-send-fr="${escapeHtml(match.playerId)}" type="button" ${alreadyFriend ? 'disabled' : ''}>${alreadyFriend ? 'ALREADY FRIENDS' : alreadyRequested ? 'ADD BACK' : 'ADD FRIEND'}</button>
+          </div>`;
+        })
+        .join('');
+      resEl.querySelectorAll<HTMLButtonElement>('[data-send-fr]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const match = byPid.get(btn.dataset.sendFr!);
+          if (!match) return;
+          btn.disabled = true;
+          btn.textContent = 'SENDING...';
+          const msg = await handlers.onSendFriendRequest(match);
+          this.sentRequestIds.add(match.playerId);
+          btn.textContent = 'REQUEST SENT';
+          this.showNotice(msg);
+        });
       });
     });
 
@@ -764,7 +788,20 @@ export class HudController {
     el.innerHTML = list
       .map((p) => {
         const isMe = p.playerId === this.currentProfile?.playerId;
+        const isFriend = friendIds.has(p.playerId);
         const charSpec = getCharacterSpec(p.characterId);
+        const actions = isMe
+          ? '<span class="badge online">ONLINE</span>'
+          : `<div class="pill-row">
+              <button class="btn-primary btn-mini" data-op-inv="${escapeHtml(p.playerId)}" type="button">INVITE</button>
+              ${
+                isFriend
+                  ? '<span class="badge online">FRIEND</span>'
+                  : this.sentRequestIds.has(p.playerId)
+                    ? '<span class="badge">REQUEST SENT</span>'
+                    : `<button class="btn-secondary btn-mini" data-op-add="${escapeHtml(p.playerId)}" type="button">ADD FRIEND</button>`
+              }
+            </div>`;
         return `<div class="list-row${isMe ? ' me' : ''}">
           <div style="display:flex; align-items:center; gap:10px;">
             <div class="avatar-chip">${escapeHtml(p.avatar)}</div>
@@ -773,10 +810,41 @@ export class HudController {
               <div style="font-size:11px; color:var(--text-muted);">${escapeHtml(p.playerId)} • LVL ${p.level} • ${escapeHtml(charSpec.callsign)}</div>
             </div>
           </div>
-          <span class="badge online">ONLINE</span>
+          ${actions}
         </div>`;
       })
       .join('');
+    const asFriend = (p: OnlinePlayerPresence): FriendEntry => ({
+      uid: p.uid,
+      playerId: p.playerId,
+      username: p.username,
+      avatar: p.avatar,
+      level: p.level,
+      characterId: p.characterId,
+      online: p.online,
+      activity: p.activity,
+      wins: 0,
+      kills: 0,
+    });
+    el.querySelectorAll<HTMLButtonElement>('[data-op-add]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const p = this.onlinePlayers.find((x) => x.playerId === btn.dataset.opAdd);
+        if (!p) return;
+        btn.disabled = true;
+        btn.textContent = 'SENDING...';
+        const msg = await this.handlers?.onSendFriendRequest(asFriend(p));
+        this.sentRequestIds.add(p.playerId);
+        btn.textContent = 'REQUEST SENT';
+        if (msg) this.showNotice(msg);
+      });
+    });
+    el.querySelectorAll<HTMLButtonElement>('[data-op-inv]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = this.onlinePlayers.find((x) => x.playerId === btn.dataset.opInv);
+        if (!p) return;
+        void this.handlers?.onInviteFriend(asFriend(p));
+      });
+    });
   }
 
   public setScreen(screen: ScreenState): void {

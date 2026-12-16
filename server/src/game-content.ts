@@ -1,6 +1,8 @@
 import express from 'express';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import { promisify } from 'node:util';
 import cookieParser from 'cookie-parser';
 import { config } from './config.js';
 import { allowedOrigins } from './lib/origins.js';
@@ -43,6 +45,8 @@ const EXT_MIME: Record<string, string> = {
   '.unityweb': 'application/octet-stream',
   '.data': 'application/octet-stream',
   '.mem': 'application/octet-stream',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
 };
 
 function defaultFrameAncestors(): string {
@@ -122,9 +126,68 @@ function safeRelative(relative: string): string | null {
   return decoded;
 }
 
+const gzipAsync = promisify(zlib.gzip);
+const brotliAsync = promisify(zlib.brotliCompress);
+const COMPRESSIBLE_EXT = new Set(['.html', '.htm', '.js', '.mjs', '.css', '.json', '.svg', '.txt', '.glb', '.gltf', '.wav']);
+const compressedCache = new Map<string, { mtimeMs: number; size: number; gz?: Buffer; br?: Buffer }>();
+
+/** Serves a compressible body with br/gzip when the client accepts it. Cuts game JS by 4-7x on slow links. */
+async function sendCompressed(
+  req: express.Request,
+  res: express.Response,
+  body: Buffer,
+  opts: { cacheKey?: string; mtimeMs?: number; size?: number } = {},
+): Promise<void> {
+  const accept = String(req.headers['accept-encoding'] ?? '').toLowerCase();
+  const wantsBr = /\bbr\b/.test(accept);
+  const wantsGz = !wantsBr && /\bgzip\b/.test(accept);
+  res.setHeader('Vary', 'Accept-Encoding');
+  if (!wantsBr && !wantsGz) {
+    res.send(body);
+    return;
+  }
+  let entry: { mtimeMs: number; size: number; gz?: Buffer; br?: Buffer } | null = null;
+  if (opts.cacheKey) {
+    const cached = compressedCache.get(opts.cacheKey);
+    if (cached && cached.mtimeMs === opts.mtimeMs && cached.size === opts.size) entry = cached;
+    if (!entry) {
+      entry = { mtimeMs: opts.mtimeMs ?? 0, size: opts.size ?? body.length };
+      compressedCache.set(opts.cacheKey, entry);
+      if (compressedCache.size > 300) {
+        const firstKey = compressedCache.keys().next().value;
+        if (firstKey) compressedCache.delete(firstKey);
+      }
+    }
+  }
+  if (wantsBr) {
+    if (entry) {
+      entry.br ??= await brotliAsync(body, {
+        params: {
+          [zlib.constants.BROTLI_PARAM_QUALITY]: 6,
+          [zlib.constants.BROTLI_PARAM_SIZE_HINT]: body.length,
+        },
+      });
+      res.setHeader('Content-Encoding', 'br');
+      res.send(entry.br);
+    } else {
+      res.setHeader('Content-Encoding', 'br');
+      res.send(await brotliAsync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }));
+    }
+    return;
+  }
+  if (entry) {
+    entry.gz ??= await gzipAsync(body, { level: 7 });
+    res.setHeader('Content-Encoding', 'gzip');
+    res.send(entry.gz);
+  } else {
+    res.setHeader('Content-Encoding', 'gzip');
+    res.send(await gzipAsync(body, { level: 7 }));
+  }
+}
+
 const BRIDGE_TAG = '<script src="/__cartel/bridge.js"></script>';
 const SDK_TAG = '<script src="/sdk/cartel-play-sdk.js"></script>';
-const BOOT_TAG = '<script src="/__cartel/boot.js"></script>';
+const BOOT_TAG = '<script src="/__cartel/boot.js?v=20261215d"></script>';
 
 function injectPlatformScripts(html: string): string {
   const tags: string[] = [];
@@ -138,6 +201,7 @@ function injectPlatformScripts(html: string): string {
 }
 
 async function serveFromRoot(
+  req: express.Request,
   res: express.Response,
   root: string,
   relative: string,
@@ -175,7 +239,17 @@ async function serveFromRoot(
   }
   if (ext === '.html' || ext === '.htm') {
     const html = await fs.readFile(abs, 'utf8');
-    res.send(injectPlatformScripts(html));
+    const body = Buffer.from(injectPlatformScripts(html), 'utf8');
+    if (COMPRESSIBLE_EXT.has(ext)) {
+      await sendCompressed(req, res, body);
+    } else {
+      res.send(body);
+    }
+    return;
+  }
+  if (COMPRESSIBLE_EXT.has(ext)) {
+    const body = await fs.readFile(abs);
+    await sendCompressed(req, res, body, { cacheKey: abs, mtimeMs: stat.mtimeMs, size: stat.size });
     return;
   }
   res.sendFile(abs);
@@ -221,7 +295,7 @@ app.get('/g/:gameId/:version/*', async (req, res, next) => {
     }
     const relative = (req.params as any)[0] as string;
     const root = path.join(dirs.games, gameId!, version!);
-    await serveFromRoot(res, root, relative);
+    await serveFromRoot(req, res, root, relative);
   } catch (error) {
     next(error);
   }
@@ -292,7 +366,7 @@ app.get('/preview/:submissionId/*', async (req, res, next) => {
       return;
     }
     const relative = (req.params as any)[0] as string;
-    await serveFromRoot(res, path.join(dirs.submissions, submissionId!), relative, { preview: true });
+    await serveFromRoot(req, res, path.join(dirs.submissions, submissionId!), relative, { preview: true });
   } catch (error) {
     next(error);
   }
@@ -331,7 +405,7 @@ app.get('/preview-game/:gameId/*', async (req, res, next) => {
     const relative = (req.params as any)[0] as string;
     const version = verified.versionKey.split('/').pop() || '1';
     const root = path.join(dirs.games, gameId!, version);
-    await serveFromRoot(res, root, relative, { preview: true });
+    await serveFromRoot(req, res, root, relative, { preview: true });
   } catch (error) {
     next(error);
   }
@@ -352,7 +426,7 @@ app.get('/ctrl/:gameId/*', async (req, res, next) => {
       return;
     }
     const relative = (req.params as any)[0] as string;
-    await serveFromRoot(res, path.join(dirs.controllers, gameId!), relative);
+    await serveFromRoot(req, res, path.join(dirs.controllers, gameId!), relative);
   } catch (error) {
     next(error);
   }
@@ -394,7 +468,7 @@ app.get('/__cartel/bridge.js', async (_req, res, next) => {
 app.get('/__cartel/boot.js', async (_req, res, next) => {
   try {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(process.cwd(), 'sdk', 'cartel-play-boot.js'));
   } catch (error) {
     next(error);

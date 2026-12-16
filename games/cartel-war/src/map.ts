@@ -144,21 +144,21 @@ export class MapManager {
     if (this.assets) return;
     const texLoader = new THREE.TextureLoader();
 
-    const asphaltColor = loadRepeatTex(texLoader, 'assets/textures/asphalt_albedo.png', 24, 24, true);
-    const asphaltNorm = loadRepeatTex(texLoader, 'assets/textures/asphalt_normal.png', 24, 24, false);
-    const asphaltRough = loadRepeatTex(texLoader, 'assets/textures/asphalt_roughness.png', 24, 24, false);
+    const asphaltColor = loadRepeatTex(texLoader, 'assets/textures/asphalt_albedo.webp', 24, 24, true);
+    const asphaltNorm = loadRepeatTex(texLoader, 'assets/textures/asphalt_normal.webp', 24, 24, false);
+    const asphaltRough = loadRepeatTex(texLoader, 'assets/textures/asphalt_roughness.webp', 24, 24, false);
 
-    const contColor = loadRepeatTex(texLoader, 'assets/textures/container_albedo.png', 2, 1, true);
-    const contNorm = loadRepeatTex(texLoader, 'assets/textures/container_normal.png', 2, 1, false);
-    const contRough = loadRepeatTex(texLoader, 'assets/textures/container_roughness.png', 2, 1, false);
+    const contColor = loadRepeatTex(texLoader, 'assets/textures/container_albedo.webp', 2, 1, true);
+    const contNorm = loadRepeatTex(texLoader, 'assets/textures/container_normal.webp', 2, 1, false);
+    const contRough = loadRepeatTex(texLoader, 'assets/textures/container_roughness.webp', 2, 1, false);
 
-    const wareColor = loadRepeatTex(texLoader, 'assets/textures/warehouse_albedo.png', 6, 2, true);
-    const sandColor = loadRepeatTex(texLoader, 'assets/textures/sand_albedo.png', 24, 24, true);
-    const jungleColor = loadRepeatTex(texLoader, 'assets/textures/jungle_ground_albedo.png', 30, 30, true);
-    const concreteColor = loadRepeatTex(texLoader, 'assets/textures/concrete_albedo.png', 22, 22, true);
-    const facadeColor = loadRepeatTex(texLoader, 'assets/textures/building_facade_albedo.png', 2, 3, true);
-    const rockColor = loadRepeatTex(texLoader, 'assets/textures/rock_cliff_albedo.png', 4, 2, true);
-    const metalGrateColor = loadRepeatTex(texLoader, 'assets/textures/metal_grate_albedo.png', 4, 4, true);
+    const wareColor = loadRepeatTex(texLoader, 'assets/textures/warehouse_albedo.webp', 6, 2, true);
+    const sandColor = loadRepeatTex(texLoader, 'assets/textures/sand_albedo.webp', 24, 24, true);
+    const jungleColor = loadRepeatTex(texLoader, 'assets/textures/jungle_ground_albedo.webp', 30, 30, true);
+    const concreteColor = loadRepeatTex(texLoader, 'assets/textures/concrete_albedo.webp', 22, 22, true);
+    const facadeColor = loadRepeatTex(texLoader, 'assets/textures/building_facade_albedo.webp', 2, 3, true);
+    const rockColor = loadRepeatTex(texLoader, 'assets/textures/rock_cliff_albedo.webp', 4, 2, true);
+    const metalGrateColor = loadRepeatTex(texLoader, 'assets/textures/metal_grate_albedo.webp', 4, 4, true);
 
     // High-resolution BY CARTEL STUDIO billboard texture using the exact official logo image
     const bbCanvas = document.createElement('canvas');

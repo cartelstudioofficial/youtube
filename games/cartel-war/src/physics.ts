@@ -1,5 +1,11 @@
-import RAPIER from '@dimforge/rapier3d-compat';
 import type { ColliderBox } from './types';
+
+type RapierApi = typeof import('@dimforge/rapier3d-compat').default;
+type RapierWorld = import('@dimforge/rapier3d-compat').World;
+type RapierController = import('@dimforge/rapier3d-compat').KinematicCharacterController;
+type RapierRigidBody = import('@dimforge/rapier3d-compat').RigidBody;
+type RapierCollider = import('@dimforge/rapier3d-compat').Collider;
+let RAPIER: RapierApi | null = null;
 
 export interface RampCollider {
   /** Center X, Z of ramp footprint */
@@ -34,20 +40,39 @@ const SKIN_OFFSET = 0.02; // Matches Rapier character controller offset so capsu
 
 export class PhysicsWorld {
   private initialized = false;
-  private world: RAPIER.World | null = null;
-  private controller: RAPIER.KinematicCharacterController | null = null;
-  private playerBody: RAPIER.RigidBody | null = null;
-  private playerCollider: RAPIER.Collider | null = null;
+  private world: RapierWorld | null = null;
+  private controller: RapierController | null = null;
+  private playerBody: RapierRigidBody | null = null;
+  private playerCollider: RapierCollider | null = null;
   private currentHalfHeight = STAND_HALF_HEIGHT;
   private arenaLimit = 62;
   private terrainFn: (x: number, z: number) => number = () => 0;
   private ramps: RampCollider[] = [];
   private colliders: ColliderBox[] = [];
+  private initPromise: Promise<void> | null = null;
+  private pendingRebuild: {
+    colliders: ColliderBox[];
+    ramps: RampCollider[];
+    terrainFn: (x: number, z: number) => number;
+    arenaLimit: number;
+  } | null = null;
 
   public async init(): Promise<void> {
     if (this.initialized) return;
-    await RAPIER.init();
-    this.initialized = true;
+    if (!this.initPromise) {
+      this.initPromise = (async () => {
+        // Rapier is a ~4 MB module; load it in the background so menus and
+        // online friends appear without waiting for it.
+        const mod = await import('@dimforge/rapier3d-compat');
+        RAPIER = mod.default;
+        await RAPIER.init();
+        this.initialized = true;
+        const pending = this.pendingRebuild;
+        this.pendingRebuild = null;
+        if (pending) this.rebuildWorld(pending.colliders, pending.ramps, pending.terrainFn, pending.arenaLimit);
+      })();
+    }
+    return this.initPromise;
   }
 
   public isReady(): boolean {
@@ -60,7 +85,11 @@ export class PhysicsWorld {
     terrainFn: (x: number, z: number) => number,
     arenaLimit: number
   ): void {
-    if (!this.initialized) return;
+    const api = RAPIER;
+    if (!this.initialized || !api) {
+      this.pendingRebuild = { colliders, ramps, terrainFn, arenaLimit };
+      return;
+    }
 
     if (this.world) {
       if (this.controller) {
@@ -76,7 +105,7 @@ export class PhysicsWorld {
     this.ramps = ramps;
     this.colliders = colliders;
 
-    const world = new RAPIER.World({ x: 0, y: -24.0, z: 0 });
+    const world = new api.World({ x: 0, y: -24.0, z: 0 });
     this.world = world;
 
     // 1. Ground terrain trimesh collider matching visual resolution so dunes/hills stay flush
@@ -110,8 +139,8 @@ export class PhysicsWorld {
         indices[ii++] = d;
       }
     }
-    const groundBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-    world.createCollider(RAPIER.ColliderDesc.trimesh(verts, indices), groundBody);
+    const groundBody = world.createRigidBody(api.RigidBodyDesc.fixed());
+    world.createCollider(api.ColliderDesc.trimesh(verts, indices), groundBody);
 
     // 2. Invisible perimeter boundary walls at +-arenaLimit (prevent leaving map or falling off)
     const wallThick = 3.0;
@@ -124,12 +153,12 @@ export class PhysicsWorld {
       [arenaLimit + wallThick * 0.5, wallHeight * 0.5 - 2, 0, wallThick * 0.5, wallHeight * 0.5, wallSpan],
     ];
     for (const [cx, cy, cz, hx, hy, hz] of perimDefs) {
-      const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
-      world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz), rb);
+      const rb = world.createRigidBody(api.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
+      world.createCollider(api.ColliderDesc.cuboid(hx, hy, hz), rb);
     }
 
     // 3. All solid map colliders (buildings, walls, rocks, vehicles, fences, crates, bridges, caves)
-    const staticBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    const staticBody = world.createRigidBody(api.RigidBodyDesc.fixed());
     for (const c of colliders) {
       const hx = Math.max(0.05, (c.maxX - c.minX) * 0.5);
       const hy = Math.max(0.05, (c.maxY - c.minY) * 0.5);
@@ -138,7 +167,7 @@ export class PhysicsWorld {
       const cy = (c.minY + c.maxY) * 0.5;
       const cz = (c.minZ + c.maxZ) * 0.5;
       world.createCollider(
-        RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz),
+        api.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz),
         staticBody
       );
     }
@@ -187,7 +216,7 @@ export class PhysicsWorld {
         2, 3, 7, 2, 7, 6,
         3, 0, 4, 3, 4, 7,
       ]);
-      world.createCollider(RAPIER.ColliderDesc.trimesh(rv, ri), staticBody);
+      world.createCollider(api.ColliderDesc.trimesh(rv, ri), staticBody);
     }
 
     // 5. Kinematic Character Controller for player
@@ -201,10 +230,10 @@ export class PhysicsWorld {
     // Player kinematic capsule
     this.currentHalfHeight = STAND_HALF_HEIGHT;
     const pBody = world.createRigidBody(
-      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 1.0, 0)
+      api.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 1.0, 0)
     );
     const pCol = world.createCollider(
-      RAPIER.ColliderDesc.capsule(this.currentHalfHeight, PLAYER_RADIUS),
+      api.ColliderDesc.capsule(this.currentHalfHeight, PLAYER_RADIUS),
       pBody
     );
     this.playerBody = pBody;
@@ -225,7 +254,8 @@ export class PhysicsWorld {
 
   /** Checks if there is a walkable surface directly beneath the player's footprint (center + 4 rim probes). */
   private probeGroundBelow(x: number, feetY: number, z: number): boolean {
-    if (!this.world || !this.playerCollider) return false;
+    const api = RAPIER;
+    if (!this.world || !this.playerCollider || !api) return false;
     const offsets: [number, number][] = [
       [0, 0],
       [0.24, 0],
@@ -234,7 +264,7 @@ export class PhysicsWorld {
       [0, -0.24],
     ];
     for (const [ox, oz] of offsets) {
-      const ray = new RAPIER.Ray({ x: x + ox, y: feetY + 0.28, z: z + oz }, { x: 0, y: -1, z: 0 });
+      const ray = new api.Ray({ x: x + ox, y: feetY + 0.28, z: z + oz }, { x: 0, y: -1, z: 0 });
       const hit = this.world.castRayAndGetNormal(
         ray,
         0.40,
