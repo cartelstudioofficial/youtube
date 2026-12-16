@@ -47,6 +47,7 @@ export class CrossPlatformInputManager {
   private lookLastY = 0;
   private touchLookAccumX = 0;
   private touchLookAccumY = 0;
+  private lastExternalLookAt = 0;
 
   private touchFire = false;
   private touchFireJustPressed = false;
@@ -93,6 +94,26 @@ export class CrossPlatformInputManager {
     }
 
     this.bindTouchControls();
+
+    // The Cartel Play phone controller's right stick reaches the game through
+    // the input bridge. A direct hook is more reliable than synthetic events
+    // (TV browsers have no Touch constructors) and lets us integrate by time so
+    // camera speed does not depend on how often the phone sends events.
+    (window as unknown as { __cartelLook?: (x: number, y: number) => void }).__cartelLook = (x, y) =>
+      this.applyExternalLook(x, y);
+  }
+
+  public applyExternalLook(x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    // The phone sends both pointer moves and a 45 ms repeat. Cap the rate so
+    // camera speed is the same no matter how chatty the browser is, and use a
+    // fixed step per event so delayed/bursted messages still add up correctly.
+    if (now - this.lastExternalLookAt < 30) return;
+    this.lastExternalLookAt = now;
+    const gain = 8; // look pixels per event at full stick deflection
+    this.touchLookAccumX += x * gain;
+    this.touchLookAccumY += y * gain;
   }
 
   public shouldShowMobileControls(mode: 'auto' | 'on' | 'off'): boolean {

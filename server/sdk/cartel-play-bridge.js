@@ -293,9 +293,18 @@
     }
   }
 
-  // Right-stick camera: emulate a drag gesture on the canvas so builds that were
-  // authored for mouse look respond without shipping any extra code.
+  // Right-stick camera: prefer a direct hook exposed by the game (works even on
+  // TV browsers without Touch constructors), then fall back to emulating a drag
+  // gesture on the canvas for builds authored for mouse look.
   function look(x, y) {
+    if (typeof window.__cartelLook === 'function') {
+      try {
+        window.__cartelLook(x, y);
+        return;
+      } catch (err) {
+        /* fall through to the generic paths */
+      }
+    }
     var magnitude = Math.max(Math.abs(x), Math.abs(y));
 
     var zone = touchLookZone();

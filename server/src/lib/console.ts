@@ -50,7 +50,11 @@ const buttonSchema = z.object({
   label: z.string().min(1).max(8),
   code: z
     .string()
-    .regex(/^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Tab|ShiftLeft|ShiftRight|ControlLeft|ControlRight|Numpad[0-9])$/),
+    // Keyboard codes plus the two mouse buttons the input bridge can drive
+    // (Mouse0 fires, Mouse2 aims), which gamepad-style presets like CARTEL WAR use.
+    .regex(
+      /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Tab|ShiftLeft|ShiftRight|ControlLeft|ControlRight|Numpad[0-9]|Mouse[02])$/,
+    ),
 });
 
 const contextSchema = z.object({
