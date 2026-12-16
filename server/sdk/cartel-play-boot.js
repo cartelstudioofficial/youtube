@@ -41,6 +41,14 @@
   // itself. Clicking the in-game guest button here would race that request and
   // could overwrite a signed-in Cartel Play profile with a local guest one.
   var tokenPresent = hasPlatformToken || hasStoredPlatformToken;
+  var sessionMode = embedded || tokenPresent;
+  if (sessionMode) {
+    try {
+      document.documentElement.classList.add('cp-platform-session');
+    } catch (err) {
+      /* ignore */
+    }
+  }
 
   function addStyle(css) {
     var style = document.createElement('style');
@@ -67,7 +75,10 @@
       '#cp-studio-boot .cp-boot-bar i{display:block;height:100%;width:38%;border-radius:999px;',
       'background:linear-gradient(90deg,transparent,#b9a4ed,#35e6ff,transparent);animation:cp-boot-slide 1.15s ease-in-out infinite}',
       '@keyframes cp-boot-slide{0%{transform:translateX(-120%)}100%{transform:translateX(330%)}}',
-      'html.cp-auth-done #login-screen{display:none!important}',
+      'html.cp-auth-done #login-screen,html.cp-platform-session #login-screen{display:none!important}',
+      '#cp-studio-boot .cp-boot-error{max-width:440px;margin-top:6px;font-size:12.5px;line-height:1.5;color:#fecaca}',
+      '#cp-studio-boot .cp-boot-retry{margin-top:4px;padding:9px 16px;border-radius:10px;border:1px solid rgba(53,230,255,.4);',
+      'background:rgba(53,230,255,.12);color:#e9fbff;font:600 12px/1 "Chakra Petch",sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}',
       '@media (prefers-reduced-motion:reduce){#cp-studio-boot .cp-boot-bar i{animation:none;width:66%}}',
     ].join(''),
   );
@@ -81,20 +92,22 @@
       '<div class="cp-boot-card">' +
       '<div class="cp-boot-mark">C</div>' +
       '<div class="cp-boot-title">Cartel <span>Studio</span></div>' +
-      '<div class="cp-boot-sub">Loading game</div>' +
+      '<div class="cp-boot-sub" id="cp-boot-sub">Loading game</div>' +
       '<div class="cp-boot-bar"><i></i></div>' +
       '</div>';
     (document.body || document.documentElement).appendChild(overlay);
   }
 
   var dismissed = false;
+  var bootFailed = false;
   function dismiss() {
-    if (dismissed) return;
+    if (dismissed || bootFailed) return;
     dismissed = true;
     var el = document.getElementById('cp-studio-boot');
     if (!el) return;
     var remaining = Math.max(0, MIN_VISIBLE_MS - (Date.now() - startedAt));
     window.setTimeout(function () {
+      if (bootFailed) return;
       el.style.opacity = '0';
       window.setTimeout(function () {
         if (el.parentNode) el.parentNode.removeChild(el);
@@ -102,9 +115,62 @@
     }, remaining);
   }
 
-  if (document.readyState === 'complete') dismiss();
-  else window.addEventListener('load', dismiss);
-  window.setTimeout(dismiss, MAX_VISIBLE_MS);
+  if (sessionMode) {
+    // With a Cartel Play session the branded plate stays up until the game's
+    // title screen is actually painted, so the old game sign-in screen never
+    // flashes on desktop, mobile or slow TV browsers.
+    window.setTimeout(function () {
+      if (dismissed || bootFailed) return;
+      var sub = document.getElementById('cp-boot-sub');
+      if (sub && !authDone()) sub.textContent = 'Still loading - this can take a minute on slow connections';
+    }, 18000);
+    window.setTimeout(function () {
+      if (dismissed || bootFailed) return;
+      window.__cwBootFatal('The game is taking too long to start on this browser. Check the connection and try again.');
+    }, 110000);
+  } else {
+    if (document.readyState === 'complete') dismiss();
+    else window.addEventListener('load', dismiss);
+    window.setTimeout(dismiss, MAX_VISIBLE_MS);
+  }
+
+  window.__cwBootFatal = function (message) {
+    if (bootFailed) return;
+    bootFailed = true;
+    var el = document.getElementById('cp-studio-boot');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'cp-studio-boot';
+      el.setAttribute('role', 'alert');
+      el.innerHTML =
+        '<div class="cp-boot-card"><div class="cp-boot-mark">C</div>' +
+        '<div class="cp-boot-title">Cartel <span>Studio</span></div>' +
+        '<div class="cp-boot-sub" id="cp-boot-sub">Unable to start</div></div>';
+      (document.body || document.documentElement).appendChild(el);
+    }
+    el.style.opacity = '1';
+    var card = el.querySelector('.cp-boot-card');
+    if (card) {
+      var old = card.querySelector('.cp-boot-error');
+      if (old) old.parentNode.removeChild(old);
+      var note = document.createElement('div');
+      note.className = 'cp-boot-error';
+      note.textContent = String(message || 'This browser could not start the game.');
+      card.appendChild(note);
+      var bar = card.querySelector('.cp-boot-bar');
+      if (bar) bar.style.display = 'none';
+      var retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'cp-boot-retry';
+      retry.textContent = 'Reload game';
+      retry.addEventListener('click', function () {
+        window.location.reload();
+      });
+      card.appendChild(retry);
+    }
+    var sub = document.getElementById('cp-boot-sub');
+    if (sub) sub.textContent = 'Unable to start';
+  };
 
   // ---- report back to the platform host -------------------------------------
   function report(eventType, payload) {
@@ -141,6 +207,7 @@
     if (authDone()) {
       document.documentElement.classList.add('cp-auth-done');
       login.classList.remove('active');
+      if (sessionMode) dismiss();
       return;
     }
     if (tokenPresent) return;

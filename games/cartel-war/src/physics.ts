@@ -62,8 +62,10 @@ export class PhysicsWorld {
     if (!this.initPromise) {
       this.initPromise = (async () => {
         // Rapier is a ~4 MB module; load it in the background so menus and
-        // online friends appear without waiting for it.
-        const mod = await import('@dimforge/rapier3d-compat');
+        // online friends appear without waiting for it. Resolve the vendored ESM
+        // path directly so browsers without import-map support can still run.
+        const rapierUrl = new URL('vendor/rapier/rapier.mjs', document.baseURI).href;
+        const mod = (await import(/* @vite-ignore */ rapierUrl)) as { default: RapierApi };
         RAPIER = mod.default;
         await RAPIER.init();
         this.initialized = true;

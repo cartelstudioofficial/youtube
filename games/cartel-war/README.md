@@ -20,11 +20,11 @@ Changes from the original build:
 From the repository root:
 
 ```powershell
-node_modules/.bin/esbuild games/cartel-war/src/main.ts --bundle --format=esm --target=es2020 --sourcemap `
-  --external:three --external:three/addons/* --external:@dimforge/rapier3d-compat `
-  --outfile=games/cartel-war/dist/bundle.js
+node scripts/build-cartel-war.mjs
 ```
 
-Copy `dist/bundle.js` (and `dist/bundle.js.map`) over the deployed build in
-`storage/games/a3f8d1c4-6b2e-4f7a-9c10-2d84e5b6f901/1/dist/`. The static HTML,
-vendored `three`/`rapier` modules, and assets live in that storage folder.
+That script bundles `three` and its addons directly into `dist/bundle.js`
+(no browser import-map support needed, which older TV browsers lack), targets
+ES2019, minifies the output and copies it to the deployed build in
+`storage/games/a3f8d1c4-6b2e-4f7a-9c10-2d84e5b6f901/1/dist/`.
+Rapier stays an async ESM module loaded from `./vendor/rapier/rapier.mjs`.

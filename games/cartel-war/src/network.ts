@@ -26,6 +26,11 @@ import { cartelPlayOrigin, readCartelToken } from './firebase';
 
 const BC_CHANNEL_NAME = 'cartel_war_tdm_net_v3';
 
+function cloneDeep<T>(value: T): T {
+  if (typeof structuredClone === 'function') return structuredClone(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 type NetPacket =
   | { type: 'PUB_SEARCH'; fromId: string; config: TdmConfigId; mapId: MapId }
   | { type: 'PUB_OFFER'; toId: string; roomCode: string; hostId: string; config: TdmConfigId; mapId: MapId; playerCount: number; maxPlayers: number }
@@ -1789,7 +1794,7 @@ export class NetworkManager {
 
   private cloneRoom(): RoomState {
     // Strip passwordHash before sending room snapshots to clients
-    const copy = structuredClone(this.room!);
+    const copy = cloneDeep(this.room!);
     delete copy.passwordHash;
     return copy;
   }

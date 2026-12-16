@@ -82,15 +82,80 @@ const SLIDE_DURATION = 0.62;
 const SLIDE_COOLDOWN_SEC = 5.0;
 const FIXED_DT = 1 / 60;
 
+function cloneDeep<T>(value: T): T {
+  if (typeof structuredClone === 'function') return structuredClone(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/** Smart TVs and low-memory set-top browsers get the lighter render path. */
+function detectLowPowerDevice(): boolean {
+  try {
+    const ua = navigator.userAgent || '';
+    if (/SmartTV|SMART-TV|Tizen|Web0S|webOS|NetCast|Android TV|GoogleTV|Google TV|BRAVIA|Coolita|Coocaa|AFT[A-Z0-9]|HbbTV|TV Browser|Large Screen|Smart-TV|Hisense|MiTV/i.test(ua)) {
+      return true;
+    }
+    const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
+    if (typeof mem === 'number' && mem > 0 && mem <= 2) return true;
+    const cores = navigator.hardwareConcurrency || 0;
+    if (cores > 0 && cores <= 2 && window.innerWidth >= 1200) return true;
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+function reportStartupFailure(message: string): void {
+  try {
+    (window as unknown as { __cwBootFatal?: (msg: string) => void }).__cwBootFatal?.(message);
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (window.parent !== window) {
+      window.parent.postMessage(
+        { type: 'cp:event', source: 'cartel-game', eventType: 'panic', payload: { message } },
+        '*',
+      );
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 async function bootstrap(): Promise<void> {
+  const lowPower = detectLowPowerDevice();
+  (window as unknown as { __cwLowPower?: boolean }).__cwLowPower = lowPower;
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  let gl: WebGL2RenderingContext | null = null;
+  try {
+    gl = canvas.getContext('webgl2', {
+      antialias: !lowPower,
+      alpha: false,
+      depth: true,
+      stencil: true,
+      powerPreference: lowPower ? 'default' : 'high-performance',
+    }) as WebGL2RenderingContext | null;
+  } catch {
+    gl = null;
+  }
+  if (!gl) {
+    reportStartupFailure(
+      'This TV or browser does not support WebGL 2 3D graphics, so CARTEL WAR cannot run here. Enable hardware acceleration or open the site in Chrome, Edge or Firefox on a device with WebGL 2.',
+    );
+    return;
+  }
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    context: gl,
+    antialias: !lowPower,
+    powerPreference: lowPower ? 'default' : 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !lowPower;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
@@ -132,18 +197,25 @@ async function bootstrap(): Promise<void> {
   const mapManager = new MapManager(scene);
   const physics = new PhysicsWorld();
 
-  let profile: PlayerProfile = structuredClone(DEFAULT_PROFILE);
+  let profile: PlayerProfile = cloneDeep(DEFAULT_PROFILE);
   hud.syncProfile(profile);
 
   // Rapier (physics WASM) loads in the background; menus and online play do not wait for it.
   void physics.init();
-  // Preload all map assets, weapons, 5 original human character GLBs in parallel
+  // Preload map assets, weapons and characters. TVs/low-memory devices load
+  // them one group at a time to keep peak memory low and avoid crashes.
   const remotePlayers = new RemotePlayerManager(scene, []);
-  await Promise.all([
-    mapManager.preload(gltfLoader),
-    viewmodel.loadModels(gltfLoader),
-    remotePlayers.loadTemplates(gltfLoader),
-  ]);
+  if (lowPower) {
+    await mapManager.preload(gltfLoader);
+    await viewmodel.loadModels(gltfLoader);
+    await remotePlayers.loadTemplates(gltfLoader);
+  } else {
+    await Promise.all([
+      mapManager.preload(gltfLoader),
+      viewmodel.loadModels(gltfLoader),
+      remotePlayers.loadTemplates(gltfLoader),
+    ]);
+  }
 
   let mapData: MapRuntimeData = mapManager.loadMap('modern_city');
   remotePlayers.setColliders(mapData.colliders);
@@ -296,13 +368,15 @@ async function bootstrap(): Promise<void> {
   };
 
   const applyGraphicsSettings = () => {
-    const q = profile.settings.graphics;
+    const lp = Boolean((window as unknown as { __cwLowPower?: boolean }).__cwLowPower);
+    const q = lp ? 'low' : profile.settings.graphics;
     const dprCap = q === 'low' ? 1 : q === 'medium' ? 1.25 : 1.5;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+    renderer.shadowMap.enabled = !lp;
     camera.far = q === 'low' ? 145 : q === 'medium' ? 185 : 230;
     camera.updateProjectionMatrix();
-    mapManager.setShadowQuality(q, profile.settings.shadowsEnabled);
-    bloomPass.enabled = profile.settings.bloomEnabled && q === 'high';
+    mapManager.setShadowQuality(q, !lp && profile.settings.shadowsEnabled);
+    bloomPass.enabled = !lp && profile.settings.bloomEnabled && q === 'high';
   };
   applyGraphicsSettings();
 
@@ -974,6 +1048,11 @@ async function bootstrap(): Promise<void> {
   // Load saved profile asynchronously, then check for Google OAuth redirect return or saved session
   void loadProfile().then(async (loaded) => {
     profile = loaded;
+    if ((window as unknown as { __cwLowPower?: boolean }).__cwLowPower) {
+      profile.settings.graphics = 'low';
+      profile.settings.shadowsEnabled = false;
+      profile.settings.bloomEnabled = false;
+    }
     sound.setVolume(profile.settings.volume);
     sound.setMusicVolume(profile.settings.musicVolume);
     applyGraphicsSettings();
@@ -2546,4 +2625,12 @@ async function bootstrap(): Promise<void> {
   requestAnimationFrame(animate);
 }
 
-void bootstrap();
+bootstrap().catch((error: unknown) => {
+  const raw = error instanceof Error ? error.message : String(error);
+  const message = /webgl|context/i.test(raw)
+    ? 'This browser could not create a 3D graphics context. Enable hardware acceleration or try Chrome, Edge or Firefox.'
+    : /fetch|load|network|module|import/i.test(raw)
+      ? 'Some game files could not be downloaded. Check the connection and press Reload game.'
+      : `The game could not start on this browser (${raw.slice(0, 140)}).`;
+  reportStartupFailure(message);
+});

@@ -187,7 +187,7 @@ async function sendCompressed(
 
 const BRIDGE_TAG = '<script src="/__cartel/bridge.js"></script>';
 const SDK_TAG = '<script src="/sdk/cartel-play-sdk.js"></script>';
-const BOOT_TAG = '<script src="/__cartel/boot.js?v=20261215d"></script>';
+const BOOT_TAG = '<script src="/__cartel/boot.js?v=20261216a"></script>';
 
 function injectPlatformScripts(html: string): string {
   const tags: string[] = [];

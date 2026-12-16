@@ -11,6 +11,11 @@ import { DEFAULT_SKIN_BY_WEAPON, WEAPON_SKINS } from './weaponSkins';
 const SAVE_KEY = 'cartel_war_profile_v3';
 const memStore = new Map<string, unknown>();
 
+function cloneDeep<T>(value: T): T {
+  if (typeof structuredClone === 'function') return structuredClone(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 function randomDigits(len: number): string {
   let out = '';
   for (let i = 0; i < len; i++) {
@@ -135,7 +140,7 @@ export function ensureDailyMissionsFresh(profile: PlayerProfile): boolean {
 
 export function hydrateProfile(raw: unknown): PlayerProfile {
   if (!raw || typeof raw !== 'object') {
-    const fresh = structuredClone(DEFAULT_PROFILE);
+    const fresh = cloneDeep(DEFAULT_PROFILE);
     fresh.playerId = generatePlayerId();
     fresh.callsign = randomCallsign();
     fresh.characterId = getCharacterForWeapon(fresh.primaryWeapon);
@@ -351,7 +356,7 @@ export async function saveProfile(profile: PlayerProfile): Promise<void> {
       // fall through
     }
   }
-  memStore.set(SAVE_KEY, structuredClone(profile));
+  memStore.set(SAVE_KEY, cloneDeep(profile));
   try {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(profile));
   } catch {

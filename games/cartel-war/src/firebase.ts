@@ -13,6 +13,11 @@ import type {
 import type { LeaderboardRow } from './storeData';
 import { hydrateProfile } from './platform';
 
+function cloneDeep<T>(value: T): T {
+  if (typeof structuredClone === 'function') return structuredClone(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 /**
  * CARTEL WAR cloud service, backed by the signed-in Cartel Play account.
  *
@@ -329,7 +334,7 @@ export class FirebaseService {
       const restored = await this.restoreAuthSession(currentLocalProfile);
       if (restored?.ok) return { ok: true, profile: restored.profile, usedCloud: true, message: restored.message };
     }
-    const next = structuredClone(currentLocalProfile);
+    const next = cloneDeep(currentLocalProfile);
     next.authMode = 'guest';
     if (!next.uid) next.uid = `guest_${next.playerId.replace(/[^A-Z0-9]/g, '')}`;
     this.activeProfile = next;

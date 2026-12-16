@@ -217,32 +217,36 @@ export class ViewmodelSystem {
   }
 
   public async loadModels(loader: GLTFLoader): Promise<void> {
-    await Promise.all(
-      WEAPON_LIST.map(async (cfg) => {
-        const gltf = await loader.loadAsync(cfg.modelPath);
-        const group = gltf.scene;
-        group.scale.setScalar(cfg.scale);
-        group.traverse((child) => {
-          if ((child as THREE.Mesh).isMesh) {
-            const m = child as THREE.Mesh;
-            m.castShadow = false;
-            m.receiveShadow = false;
-            m.frustumCulled = false;
-            const mat = m.material as THREE.MeshStandardMaterial | undefined;
-            if (mat && typeof mat.emissiveIntensity === 'number' && mat.emissiveIntensity > 0.6) {
-              mat.emissiveIntensity = 0.55;
-            }
+    const lowPower = Boolean((window as unknown as { __cwLowPower?: boolean }).__cwLowPower);
+    const loadOne = async (cfg: (typeof WEAPON_LIST)[number]) => {
+      const gltf = await loader.loadAsync(cfg.modelPath);
+      const group = gltf.scene;
+      group.scale.setScalar(cfg.scale);
+      group.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const m = child as THREE.Mesh;
+          m.castShadow = false;
+          m.receiveShadow = false;
+          m.frustumCulled = false;
+          const mat = m.material as THREE.MeshStandardMaterial | undefined;
+          if (mat && typeof mat.emissiveIntensity === 'number' && mat.emissiveIntensity > 0.6) {
+            mat.emissiveIntensity = 0.55;
           }
-          if (cfg.id === 'shotgun' && child.name.startsWith('SG_Pump')) {
-            this.shotgunPumpParts.push({ obj: child, restZ: child.position.z });
-          }
-        });
-        applyWeaponSkinToObject(group, cfg.id, DEFAULT_SKIN_BY_WEAPON[cfg.id]);
-        group.visible = cfg.id === this.activeId;
-        this.root.add(group);
-        this.models.set(cfg.id, group);
-      })
-    );
+        }
+        if (cfg.id === 'shotgun' && child.name.startsWith('SG_Pump')) {
+          this.shotgunPumpParts.push({ obj: child, restZ: child.position.z });
+        }
+      });
+      applyWeaponSkinToObject(group, cfg.id, DEFAULT_SKIN_BY_WEAPON[cfg.id]);
+      group.visible = cfg.id === this.activeId;
+      this.root.add(group);
+      this.models.set(cfg.id, group);
+    };
+    if (lowPower) {
+      for (const cfg of WEAPON_LIST) await loadOne(cfg);
+    } else {
+      await Promise.all(WEAPON_LIST.map((cfg) => loadOne(cfg)));
+    }
   }
 
   public selectWeapon(id: WeaponId): void {

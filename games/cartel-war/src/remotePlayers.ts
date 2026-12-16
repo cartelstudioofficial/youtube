@@ -613,36 +613,44 @@ export class RemotePlayerManager {
   }
 
   public async loadTemplates(loader: GLTFLoader): Promise<void> {
-    await Promise.all([
-      ...CHARACTER_ROSTER.map(async (spec) => {
-        const gltf = await loader.loadAsync(spec.modelPath);
-        const root = gltf.scene;
-        root.traverse((c) => {
-          if ((c as THREE.Mesh).isMesh) {
-            c.castShadow = true;
-            c.receiveShadow = true;
-            // Ensure skinned meshes are never frustum-culled prematurely during slides/jumps
-            (c as THREE.Mesh).frustumCulled = false;
-          }
-        });
-        this.templates.set(spec.id, {
-          scene: root,
-          animations: gltf.animations ?? [],
-        });
-      }),
-      ...WEAPON_LIST.map(async (cfg) => {
-        const gltf = await loader.loadAsync(cfg.modelPath);
-        const grp = gltf.scene;
-        grp.traverse((c) => {
-          if ((c as THREE.Mesh).isMesh) {
-            c.castShadow = true;
-            c.receiveShadow = true;
-            (c as THREE.Mesh).frustumCulled = false;
-          }
-        });
-        this.weaponTemplates.set(cfg.id, grp);
-      }),
-    ]);
+    const lowPower = Boolean((window as unknown as { __cwLowPower?: boolean }).__cwLowPower);
+    const loadCharacter = async (spec: (typeof CHARACTER_ROSTER)[number]) => {
+      const gltf = await loader.loadAsync(spec.modelPath);
+      const root = gltf.scene;
+      root.traverse((c) => {
+        if ((c as THREE.Mesh).isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          // Ensure skinned meshes are never frustum-culled prematurely during slides/jumps
+          (c as THREE.Mesh).frustumCulled = false;
+        }
+      });
+      this.templates.set(spec.id, {
+        scene: root,
+        animations: gltf.animations ?? [],
+      });
+    };
+    const loadWeapon = async (cfg: (typeof WEAPON_LIST)[number]) => {
+      const gltf = await loader.loadAsync(cfg.modelPath);
+      const grp = gltf.scene;
+      grp.traverse((c) => {
+        if ((c as THREE.Mesh).isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          (c as THREE.Mesh).frustumCulled = false;
+        }
+      });
+      this.weaponTemplates.set(cfg.id, grp);
+    };
+    if (lowPower) {
+      for (const spec of CHARACTER_ROSTER) await loadCharacter(spec);
+      for (const cfg of WEAPON_LIST) await loadWeapon(cfg);
+    } else {
+      await Promise.all([
+        ...CHARACTER_ROSTER.map((spec) => loadCharacter(spec)),
+        ...WEAPON_LIST.map((cfg) => loadWeapon(cfg)),
+      ]);
+    }
   }
 
   /** Clone a properly skeleton-bound character rig with AnimationMixer, baked clips, and 2-handed weapon IK rig. */

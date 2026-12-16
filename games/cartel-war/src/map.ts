@@ -223,6 +223,34 @@ export class MapManager {
     logoImg.onload = () => drawBillboard(logoImg);
     logoImg.src = 'assets/branding/CARTEL_STUDIO_no_background.png';
 
+    const modelUrls = [
+      'assets/models/forklift.glb',
+      'assets/models/barrel.glb',
+      'assets/models/crate.glb',
+      'assets/models/tree_jungle.glb',
+      'assets/models/sedan.glb',
+      'assets/models/bus_city.glb',
+      'assets/models/humvee_mil.glb',
+      'assets/models/watchtower.glb',
+      'assets/models/tent_mil.glb',
+      'assets/models/rock_formation.glb',
+      'assets/models/cactus_desert.glb',
+      'assets/models/tree_urban.glb',
+      'assets/models/streetlight.glb',
+      'assets/models/traffic_light.glb',
+      'assets/models/industrial_machinery.glb',
+      'assets/models/storage_tank.glb',
+      'assets/models/sandbag_wall.glb',
+    ];
+    type LoadedGltf = Awaited<ReturnType<GLTFLoader['loadAsync']>>;
+    const lowPower = Boolean((window as unknown as { __cwLowPower?: boolean }).__cwLowPower);
+    let loadedModels: LoadedGltf[];
+    if (lowPower) {
+      loadedModels = [];
+      for (const url of modelUrls) loadedModels.push(await gltfLoader.loadAsync(url));
+    } else {
+      loadedModels = await Promise.all(modelUrls.map((url) => gltfLoader.loadAsync(url)));
+    }
     const [
       forkGltf,
       barrelGltf,
@@ -241,25 +269,7 @@ export class MapManager {
       machGltf,
       tankGltf,
       sandbagGltf,
-    ] = await Promise.all([
-      gltfLoader.loadAsync('assets/models/forklift.glb'),
-      gltfLoader.loadAsync('assets/models/barrel.glb'),
-      gltfLoader.loadAsync('assets/models/crate.glb'),
-      gltfLoader.loadAsync('assets/models/tree_jungle.glb'),
-      gltfLoader.loadAsync('assets/models/sedan.glb'),
-      gltfLoader.loadAsync('assets/models/bus_city.glb'),
-      gltfLoader.loadAsync('assets/models/humvee_mil.glb'),
-      gltfLoader.loadAsync('assets/models/watchtower.glb'),
-      gltfLoader.loadAsync('assets/models/tent_mil.glb'),
-      gltfLoader.loadAsync('assets/models/rock_formation.glb'),
-      gltfLoader.loadAsync('assets/models/cactus_desert.glb'),
-      gltfLoader.loadAsync('assets/models/tree_urban.glb'),
-      gltfLoader.loadAsync('assets/models/streetlight.glb'),
-      gltfLoader.loadAsync('assets/models/traffic_light.glb'),
-      gltfLoader.loadAsync('assets/models/industrial_machinery.glb'),
-      gltfLoader.loadAsync('assets/models/storage_tank.glb'),
-      gltfLoader.loadAsync('assets/models/sandbag_wall.glb'),
-    ]);
+    ] = loadedModels;
 
     this.assets = {
       asphaltColor,

@@ -183,6 +183,9 @@ const PRESETS: Record<string, Partial<GameControls>> = {
     hints: 'Left stick moves · right stick looks · A fires · B jumps · X reloads · Y crouches.',
     keys: 'WASD move · Mouse fire · Space jump · R reload · C crouch · Shift sprint',
     padCaptions: { a: 'Fire', b: 'Jump', x: 'Reload', y: 'Crouch' },
+    // CARTEL WAR ships its own in-game touch HUD; mobile play uses that
+    // directly instead of drawing the site controller over it.
+    nativeTouch: true,
   },
   'arena-clash': {
     layout: 'joystick',
