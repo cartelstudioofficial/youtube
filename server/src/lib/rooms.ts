@@ -436,7 +436,7 @@ export async function endRoomByCode(code: string, hostToken?: string): Promise<v
   await endRoom(room, 'host_ended');
 }
 
-function validInput(input: unknown, config: ControllerConfig): { kind: 'move'; x: number; y: number } | { kind: 'button'; id: string; down: boolean; direction?: string } | null {
+function validInput(input: unknown, config: ControllerConfig): { kind: 'move'; x: number; y: number } | { kind: 'look'; x: number; y: number } | { kind: 'button'; id: string; down: boolean; direction?: string } | null {
   if (!input || typeof input !== 'object') return null;
   const obj = input as Record<string, unknown>;
   if (obj.kind === 'move') {
@@ -444,6 +444,12 @@ function validInput(input: unknown, config: ControllerConfig): { kind: 'move'; x
     const y = Number(obj.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
     return { kind: 'move', x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)) };
+  }
+  if (obj.kind === 'look') {
+    const x = Number(obj.x);
+    const y = Number(obj.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return { kind: 'look', x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)) };
   }
   if (obj.kind === 'button') {
     const id = String(obj.id ?? '');
