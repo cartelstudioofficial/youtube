@@ -185,7 +185,7 @@ async function sendCompressed(
   }
 }
 
-const BRIDGE_TAG = '<script src="/__cartel/bridge.js?v=20261216b"></script>';
+const BRIDGE_TAG = '<script src="/__cartel/bridge.js?v=20261217a"></script>';
 const SDK_TAG = '<script src="/sdk/cartel-play-sdk.js"></script>';
 const BOOT_TAG = '<script src="/__cartel/boot.js?v=20261216a"></script>';
 

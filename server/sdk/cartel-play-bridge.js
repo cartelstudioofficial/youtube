@@ -243,30 +243,52 @@
 
   function touchZoneEvent(type, target, x, y) {
     try {
-      var point = new Touch({
-        identifier: touchLook.id,
-        target: target,
-        clientX: x,
-        clientY: y,
-        pageX: x,
-        pageY: y,
-        screenX: x,
-        screenY: y,
-        radiusX: 2,
-        radiusY: 2,
-        force: 0.5,
-      });
       var empty = type === 'touchend' || type === 'touchcancel';
-      target.dispatchEvent(
-        new TouchEvent(type, {
+      var point;
+      var event;
+      if (typeof Touch === 'function' && typeof TouchEvent === 'function') {
+        point = new Touch({
+          identifier: touchLook.id,
+          target: target,
+          clientX: x,
+          clientY: y,
+          pageX: x,
+          pageY: y,
+          screenX: x,
+          screenY: y,
+          radiusX: 2,
+          radiusY: 2,
+          force: 0.5,
+        });
+        event = new TouchEvent(type, {
           bubbles: true,
           cancelable: true,
           composed: true,
           touches: empty ? [] : [point],
           targetTouches: empty ? [] : [point],
           changedTouches: [point],
-        }),
-      );
+        });
+      } else {
+        // Older TV browsers have no Touch/TouchEvent constructors. Builds only
+        // read identifier/clientX/clientY from the list, so a plain event with
+        // the same shape behaves identically.
+        point = {
+          identifier: touchLook.id,
+          target: target,
+          clientX: x,
+          clientY: y,
+          pageX: x,
+          pageY: y,
+          screenX: x,
+          screenY: y,
+        };
+        event = new Event(type, { bubbles: true, cancelable: true, composed: true });
+        var list = empty ? [] : [point];
+        Object.defineProperty(event, 'touches', { value: list });
+        Object.defineProperty(event, 'targetTouches', { value: list });
+        Object.defineProperty(event, 'changedTouches', { value: [point] });
+      }
+      target.dispatchEvent(event);
       return true;
     } catch (err) {
       return false;
