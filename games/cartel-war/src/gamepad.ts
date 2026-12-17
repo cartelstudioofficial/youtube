@@ -47,7 +47,9 @@ export class CrossPlatformInputManager {
   private lookLastY = 0;
   private touchLookAccumX = 0;
   private touchLookAccumY = 0;
-  private lastExternalLookAt = 0;
+  private externalLookX = 0;
+  private externalLookY = 0;
+  private externalLookAt = 0;
 
   private touchFire = false;
   private touchFireJustPressed = false;
@@ -104,16 +106,13 @@ export class CrossPlatformInputManager {
   }
 
   public applyExternalLook(x: number, y: number): void {
-    if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) return;
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    // The phone sends both pointer moves and a 45 ms repeat. Cap the rate so
-    // camera speed is the same no matter how chatty the browser is, and use a
-    // fixed step per event so delayed/bursted messages still add up correctly.
-    if (now - this.lastExternalLookAt < 30) return;
-    this.lastExternalLookAt = now;
-    const gain = 8; // look pixels per event at full stick deflection
-    this.touchLookAccumX += x * gain;
-    this.touchLookAccumY += y * gain;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    // Store the stick vector as a live rate instead of a per-message delta:
+    // the frame loop applies it smoothly, so camera speed does not depend on
+    // how often (or how bursty) the phone's messages arrive.
+    this.externalLookX = x;
+    this.externalLookY = y;
+    this.externalLookAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
   }
 
   public shouldShowMobileControls(mode: 'auto' | 'on' | 'off'): boolean {
@@ -416,6 +415,15 @@ export class CrossPlatformInputManager {
       pauseJustPressed: this.touchPauseJustPressed,
       scoreboardHeld: false,
     };
+
+    // Phone controller right stick: apply the last stick vector as a rate for
+    // a short window so look keeps turning between messages and survives
+    // delayed/bursted delivery. The pad sends zero on release, which stops it.
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (this.externalLookAt && nowMs - this.externalLookAt < 350) {
+      out.lookDeltaX += this.externalLookX * 1.35 * opts.touchSens * dt;
+      out.lookDeltaY += this.externalLookY * 1.1 * opts.touchSens * dt;
+    }
 
     // Consume one-shot touch flags
     this.touchLookAccumX = 0;
