@@ -553,8 +553,9 @@ function PadStick({
     onChangeRef.current(latest.current);
     if (timer.current) window.clearInterval(timer.current);
     // Both axes repeat while held: movement keeps walking and the camera keeps
-    // turning without needing a new pointermove for every tick.
-    timer.current = window.setInterval(() => onChangeRef.current(latest.current), 45);
+    // turning without needing a new pointermove for every tick. The camera stick
+    // repeats faster so look tracks the thumb more smoothly.
+    timer.current = window.setInterval(() => onChangeRef.current(latest.current), axis === 'look' ? 30 : 45);
   };
 
   const move = (event: React.PointerEvent<HTMLDivElement>) => {

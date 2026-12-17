@@ -50,6 +50,8 @@ export class CrossPlatformInputManager {
   private externalLookX = 0;
   private externalLookY = 0;
   private externalLookAt = 0;
+  private externalLookSmoothX = 0;
+  private externalLookSmoothY = 0;
 
   private touchFire = false;
   private touchFireJustPressed = false;
@@ -109,9 +111,12 @@ export class CrossPlatformInputManager {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     // Store the stick vector as a live rate instead of a per-message delta:
     // the frame loop applies it smoothly, so camera speed does not depend on
-    // how often (or how bursty) the phone's messages arrive.
-    this.externalLookX = x;
-    this.externalLookY = y;
+    // how often (or how bursty) the phone's messages arrive. A light response
+    // curve keeps small thumb movements precise and edges fast.
+    const magnitude = Math.min(1, Math.hypot(x, y));
+    const curve = magnitude > 0 ? Math.pow(magnitude, 1.35) / magnitude : 0;
+    this.externalLookX = x * curve;
+    this.externalLookY = y * curve;
     this.externalLookAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
   }
 
@@ -419,10 +424,21 @@ export class CrossPlatformInputManager {
     // Phone controller right stick: apply the last stick vector as a rate for
     // a short window so look keeps turning between messages and survives
     // delayed/bursted delivery. The pad sends zero on release, which stops it.
+    // A short smoothing pass removes the stepwise feel of 20-30 Hz messages.
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (this.externalLookAt && nowMs - this.externalLookAt < 350) {
-      out.lookDeltaX += this.externalLookX * 1.35 * opts.touchSens * dt;
-      out.lookDeltaY += this.externalLookY * 1.1 * opts.touchSens * dt;
+    const live = this.externalLookAt && nowMs - this.externalLookAt < 600;
+    const targetX = live ? this.externalLookX : 0;
+    const targetY = live ? this.externalLookY : 0;
+    // Ramp in gently, but drop fast when the thumb releases so the camera
+    // stops with the stick instead of drifting after it.
+    const targetMag = Math.abs(targetX) + Math.abs(targetY);
+    const currentMag = Math.abs(this.externalLookSmoothX) + Math.abs(this.externalLookSmoothY);
+    const blend = Math.min(1, dt * (targetMag >= currentMag ? 22 : 34));
+    this.externalLookSmoothX += (targetX - this.externalLookSmoothX) * blend;
+    this.externalLookSmoothY += (targetY - this.externalLookSmoothY) * blend;
+    if (Math.abs(this.externalLookSmoothX) > 0.001 || Math.abs(this.externalLookSmoothY) > 0.001) {
+      out.lookDeltaX += this.externalLookSmoothX * 2.1 * opts.touchSens * dt;
+      out.lookDeltaY += this.externalLookSmoothY * 1.7 * opts.touchSens * dt;
     }
 
     // Consume one-shot touch flags
