@@ -6,7 +6,6 @@ node_modules
 storage/packages
 server/dist
 web/dist
-dist
 CURRENT_LINKS.txt
 *.log
 .env
