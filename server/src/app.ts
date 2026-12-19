@@ -2,6 +2,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import multer from 'multer';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { ZodError } from 'zod';
 import { config } from './config.js';
@@ -81,6 +82,37 @@ export function createApiApp(): express.Express {
   app.use('/api/admin', adminRoutes);
   app.use('/api/cw', cartelWarRoutes);
   app.use('/api', publicRoutes);
+
+  // Single-origin deployments (hosts that expose one public port, e.g. Render):
+  // serve the game content paths through the API origin by proxying to the
+  // internal game content server. When GAME_ORIGIN is the API origin the game
+  // iframe loads from the same public URL, so no second port is needed.
+  const gameContentPrefixes = ['/g/', '/sdk/', '/__cartel/', '/assets/', '/ctrl/', '/preview/', '/preview-game/'];
+  app.use((req, res, next) => {
+    if (config.gamePort === config.port) return next();
+    if (!gameContentPrefixes.some((prefix) => req.path.startsWith(prefix))) return next();
+    const proxyReq = http.request(
+      {
+        host: '127.0.0.1',
+        port: config.gamePort,
+        path: req.originalUrl,
+        method: req.method,
+        headers: { ...req.headers, host: `127.0.0.1:${config.gamePort}` },
+      },
+      (proxyRes) => {
+        // The game is embedded in an iframe; the API's frame-deny header must
+        // not leak onto game content responses.
+        res.removeHeader('X-Frame-Options');
+        res.statusCode = proxyRes.statusCode ?? 502;
+        for (const [key, value] of Object.entries(proxyRes.headers)) {
+          if (value !== undefined) res.setHeader(key, value as string | string[]);
+        }
+        proxyRes.pipe(res);
+      },
+    );
+    proxyReq.on('error', () => next());
+    req.pipe(proxyReq);
+  });
 
   // Serve the built SPA when it exists (production and local preview).
   const webDist = path.resolve(process.cwd(), '../web/dist');
