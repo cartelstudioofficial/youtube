@@ -12,3 +12,5 @@ playwright-report/
 .env
 .env.local
 .DS_Store
+
+CURRENT_LINKS.txt

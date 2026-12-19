@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.git
+.data
+.data-seed
+storage/packages
+server/dist
+web/dist
+dist
+CURRENT_LINKS.txt
+*.log
+.env
