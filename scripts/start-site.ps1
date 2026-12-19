@@ -1,9 +1,12 @@
-# Starts the Cartel Play API server and its two Cloudflare quick tunnels,
+# Starts the Cartel Play API server and the permanent Cloudflare named tunnel,
 # then prints the live links. Run it after every PC restart:
 #   powershell -ExecutionPolicy Bypass -File scripts\start-site.ps1
 #
-# Quick-tunnel links change on every run. For a permanent link, add a domain
-# to Cloudflare and use a named tunnel instead.
+# The named tunnel keeps the same links on every run:
+#   https://app.cartelplay.dpdns.org   (site)
+#   https://game.cartelplay.dpdns.org  (game files)
+# It needs the domain on Cloudflare plus cert.pem and the tunnel credentials in
+# %USERPROFILE%\.cloudflared (already configured on this PC).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $work = Join-Path $env:LOCALAPPDATA 'cartel-play'
@@ -14,6 +17,9 @@ if (-not (Test-Path $cloudflared)) {
   if (Test-Path $bundled) { Copy-Item $bundled $cloudflared }
   else { throw "cloudflared.exe not found. Download it to $cloudflared first." }
 }
+$tunnelName = 'cartel-play'
+$appUrl = 'https://app.cartelplay.dpdns.org'
+$gameUrl = 'https://game.cartelplay.dpdns.org'
 
 function Stop-Previous {
   $pids = @()
@@ -21,7 +27,7 @@ function Stop-Previous {
     $pids += Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess
   }
   $pids += Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -match 'tunnel\s+--url\s+http://localhost:517' } |
+    Where-Object { $_.CommandLine -match 'tunnel( run| --url)' } |
     Select-Object -ExpandProperty ProcessId
   foreach ($pidValue in ($pids | Sort-Object -Unique)) {
     if ($pidValue) { Stop-Process -Id $pidValue -Force -ErrorAction SilentlyContinue }
@@ -29,23 +35,24 @@ function Stop-Previous {
   Start-Sleep -Milliseconds 1200
 }
 
-function Start-Tunnel([string]$name, [int]$port) {
-  $log = Join-Path $work "cf-$name.log"
-  Remove-Item $log -ErrorAction SilentlyContinue
-  Start-Process -FilePath $cloudflared -ArgumentList @('tunnel', '--url', "http://localhost:$port", '--no-autoupdate') `
-    -RedirectStandardError $log -RedirectStandardOutput "$log.out" -WindowStyle Hidden | Out-Null
-  for ($i = 0; $i -lt 40; $i++) {
-    Start-Sleep -Milliseconds 500
-    $match = Select-String -Path $log, "$log.out" -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($match) { return $match.Matches[0].Value }
-  }
-  throw "Tunnel for port $port did not start. Check $log"
-}
-
 Stop-Previous
-$appUrl = Start-Tunnel 'app' 5174
-$gameUrl = Start-Tunnel 'games' 5175
 
+# Start the named tunnel (same hostnames every time).
+$tunnelLog = Join-Path $work 'tunnel.log'
+Remove-Item $tunnelLog -ErrorAction SilentlyContinue
+Start-Process -FilePath $cloudflared -ArgumentList @('tunnel', 'run', $tunnelName) `
+  -RedirectStandardError $tunnelLog -RedirectStandardOutput "$tunnelLog.out" -WindowStyle Hidden | Out-Null
+$tunnelUp = $false
+for ($i = 0; $i -lt 40; $i++) {
+  Start-Sleep -Milliseconds 500
+  if (Select-String -Path $tunnelLog, "$tunnelLog.out" -Pattern 'Registered tunnel connection' -ErrorAction SilentlyContinue) {
+    $tunnelUp = $true
+    break
+  }
+}
+if (-not $tunnelUp) { throw "Cloudflare tunnel did not connect. Check $tunnelLog" }
+
+# Start the API server with the permanent origins.
 $env:NODE_ENV = 'production'
 $env:PUBLIC_ORIGIN = $appUrl
 $env:GAME_ORIGIN = $gameUrl
@@ -71,7 +78,7 @@ $lines = @(
   "Cartel War: $appUrl/game/cartel-war",
   "Game files: $gameUrl",
   "",
-  "These links change every time. For a permanent link use a named Cloudflare tunnel with your own domain."
+  "These links stay the same on every run. The site runs while this PC is on."
 )
 $lines | ForEach-Object { Write-Host $_ }
 $lines | Set-Content (Join-Path $root 'CURRENT_LINKS.txt')
