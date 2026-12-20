@@ -1,0 +1,24 @@
+﻿services:
+  - type: web
+    name: cartel-play
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PUBLIC_ORIGIN
+        value: https://app.cartelplay.dpdns.org
+      - key: GAME_ORIGIN
+        value: https://app.cartelplay.dpdns.org
+      - key: ALLOWED_ORIGINS
+        value: https://app.cartelplay.dpdns.org
+      - key: SESSION_SECRET
+        value: MXlJUdq4OOFgqhZjlyrOiIk3tk5CJ7KsdCWRchch9d7g5ThDeUNNoQdFEYfZMaS
+      - key: PREVIEW_SECRET
+        value: MuzS0oaEAOxab3boCnKcgsebzaFtIznvSYFDTlaPiiaSx2in3efKc5Z2k2CXH
+      - key: DATABASE_URL
+        value: postgresql://neondb_owner:npg_u91rBSwviNTR@ep-sparkling-night-bifuizrm-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
+
