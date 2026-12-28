@@ -4,7 +4,8 @@ import { API } from './helpers';
 test.describe('authentication', () => {
   test('login offers Google and email sign-in side by side', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+    await expect(page.getByText('Welcome back')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 
     const card = page.locator('.auth-card');
     await expect(card.getByRole('button', { name: /Continue with Google/ })).toBeVisible();

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, hasRole } from '../context/AuthContext';
 import { Icon } from '../components/Icons';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
+import { GamerMascot } from '../components/BrandArt';
 import { googleAuthErrorMessage } from '../lib/firebase';
 import type { AuthUser } from '../lib/types';
 
@@ -60,68 +61,82 @@ export function Login() {
       <div className="container">
         <div className="auth-page">
           <div className="auth-aside">
-            <p className="eyebrow">Cartel Studio</p>
-            <h1>Sign in to publish, moderate and play.</h1>
-            <p>
-              One account covers playing games, submitting builds for review and running the platform. Sessions are
-              cookie-based and every write action is protected by a CSRF token.
-            </p>
-            <div className="auth-points">
-              <div className="auth-point">
-                <Icon name="shield" size={17} />
-                <span>Games run on a separate origin in a sandboxed frame — never on this page.</span>
-              </div>
-              <div className="auth-point">
-                <Icon name="upload" size={17} />
-                <span>Developer builds are validated before they enter the review queue.</span>
-              </div>
-              <div className="auth-point">
-                <Icon name="monitor" size={17} />
-                <span>Big-screen rooms pair this display with phones as controllers.</span>
+            <div className="auth-aside-art" aria-hidden="true">
+              <GamerMascot />
+            </div>
+            <div className="auth-aside-copy">
+              <p className="eyebrow">Cartel Play</p>
+              <h1>Play. Host. Take control.</h1>
+              <p>
+                Sign in to Cartel Play to jump into browser games, host big-screen rooms, and keep your developer or
+                admin tools in one place.
+              </p>
+              <div className="auth-points">
+                <div className="auth-point">
+                  <Icon name="shield" size={17} />
+                  <span>Games run in an isolated sandbox, separate from your account page.</span>
+                </div>
+                <div className="auth-point">
+                  <Icon name="monitor" size={17} />
+                  <span>Host a room on the big screen and let phones join as controllers.</span>
+                </div>
+                <div className="auth-point">
+                  <Icon name="upload" size={17} />
+                  <span>Developers can submit builds and track review status from the same account.</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="auth-card">
-            <h2>Welcome back</h2>
-            <p>Continue with Google, or use the email and password you registered.</p>
-            {error ? <div className="form-error auth-error">{error}</div> : null}
-            <GoogleSignInButton onClick={signInWithGoogle} busy={googleBusy} disabled={busy} />
-            <div className="auth-divider" role="separator">
-              <span>or use email</span>
+          <div className="auth-panel">
+            <div className="auth-card">
+              <nav className="auth-mode-tabs" aria-label="Account access">
+                <Link className="active" aria-current="page" to="/login">Login</Link>
+                <Link to="/register">Sign up</Link>
+              </nav>
+              <p className="eyebrow">Welcome back</p>
+              <h2>Sign in</h2>
+              <p>Use Google or your Cartel Play password.</p>
+              {error ? <div className="form-error auth-error" role="alert">{error}</div> : null}
+              <GoogleSignInButton onClick={signInWithGoogle} busy={googleBusy} disabled={busy} />
+              <div className="auth-divider" role="separator">
+                <span>or use email</span>
+              </div>
+              <form className="form" onSubmit={submit}>
+                <div className="field">
+                  <label htmlFor="login-email">Email</label>
+                  <input
+                    id="login-email"
+                    className="input"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="you@example.com"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="login-password">Password</label>
+                  <input
+                    id="login-password"
+                    className="input"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Your password"
+                  />
+                </div>
+                <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
+                  {busy ? 'Signing in…' : 'Sign in'}
+                </button>
+              </form>
+              <p className="auth-switch">
+                New to Cartel Play? <Link to="/register">Create an account</Link>
+              </p>
             </div>
-            <form className="form" onSubmit={submit}>
-              <div className="field">
-                <label htmlFor="login-email">Email</label>
-                <input
-                  id="login-email"
-                  className="input"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="login-password">Password</label>
-                <input
-                  id="login-password"
-                  className="input"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-              </div>
-              <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
-                {busy ? 'Signing in…' : 'Sign in'}
-              </button>
-            </form>
-            <p className="auth-switch">
-              New to Cartel Play? <Link to="/register">Create an account</Link>
-            </p>
           </div>
         </div>
       </div>

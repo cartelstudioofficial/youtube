@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
+import { GamerMascot } from '../components/BrandArt';
+import { Icon } from '../components/Icons';
 import { googleAuthErrorMessage } from '../lib/firebase';
 
 interface LocationState {
@@ -74,121 +76,133 @@ export function Register() {
       <div className="container">
         <div className="auth-page">
           <div className="auth-aside">
-            <p className="eyebrow">Create an account</p>
-            <h1>Play for free. Publish when you are ready.</h1>
-            <p>
-              A player account takes a moment. Tick the developer box to open a studio and submit browser games for
-              review — or add one later from your account through Cartel Studio.
-            </p>
-            <div className="auth-points">
-              <div className="auth-point">
-                <span>✓</span>
-                <span>Instant play, no downloads or launchers.</span>
-              </div>
-              <div className="auth-point">
-                <span>✓</span>
-                <span>Real validation of every ZIP before it is queued.</span>
-              </div>
-              <div className="auth-point">
-                <span>✓</span>
-                <span>Approve, reject and publishing controls are never client-side.</span>
+            <div className="auth-aside-art" aria-hidden="true">
+              <GamerMascot />
+            </div>
+            <div className="auth-aside-copy">
+              <p className="eyebrow">Create an account</p>
+              <h1>Play for free. Publish when you are ready.</h1>
+              <p>
+                Make a player account in a moment. If you build games, open a studio and submit browser builds for
+                review from the same account.
+              </p>
+              <div className="auth-points">
+                <div className="auth-point">
+                  <Icon name="play" size={17} />
+                  <span>Instant browser play, no downloads or launchers.</span>
+                </div>
+                <div className="auth-point">
+                  <Icon name="upload" size={17} />
+                  <span>Developer builds are validated before they enter review.</span>
+                </div>
+                <div className="auth-point">
+                  <Icon name="shield" size={17} />
+                  <span>Publishing and moderation controls stay on the server.</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="auth-card">
-            <h2>Create your account</h2>
-            <p>Start with Google, or create a classic email and password account.</p>
-            {error ? <div className="form-error auth-error">{error}</div> : null}
-            <GoogleSignInButton
-              onClick={signUpWithGoogle}
-              busy={googleBusy}
-              disabled={busy}
-              label="Sign up with Google"
-            />
-            <div className="auth-divider" role="separator">
-              <span>or use email</span>
+          <div className="auth-panel">
+            <div className="auth-card">
+              <nav className="auth-mode-tabs" aria-label="Account access">
+                <Link to="/login">Login</Link>
+                <Link className="active" aria-current="page" to="/register">Sign up</Link>
+              </nav>
+              <p className="eyebrow">Get started</p>
+              <h2>Create your account</h2>
+              <p>Start with Google, or use email and a password.</p>
+              {error ? <div className="form-error auth-error" role="alert">{error}</div> : null}
+              <GoogleSignInButton
+                onClick={signUpWithGoogle}
+                busy={googleBusy}
+                disabled={busy}
+                label="Sign up with Google"
+              />
+              <div className="auth-divider" role="separator">
+                <span>or use email</span>
+              </div>
+              <form className="form" onSubmit={submit}>
+                <div className="field">
+                  <label htmlFor="register-name">Display name</label>
+                  <input
+                    id="register-name"
+                    className="input"
+                    autoComplete="name"
+                    required
+                    minLength={2}
+                    maxLength={60}
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="register-email">Email</label>
+                  <input
+                    id="register-email"
+                    className="input"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="register-password">Password</label>
+                  <input
+                    id="register-password"
+                    className="input"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={10}
+                    maxLength={200}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                  <span className="field-hint">At least 10 characters. Stored as a salted scrypt hash.</span>
+                </div>
+                <label className="check" style={{ width: 'fit-content' }}>
+                  <input type="checkbox" checked={isDeveloper} onChange={(event) => setIsDeveloper(event.target.checked)} />
+                  I want to submit games as a developer
+                </label>
+                {isDeveloper ? (
+                  <>
+                    <div className="field">
+                      <label htmlFor="register-studio">Studio name</label>
+                      <input
+                        id="register-studio"
+                        className="input"
+                        required
+                        minLength={2}
+                        maxLength={80}
+                        value={studioName}
+                        onChange={(event) => setStudioName(event.target.value)}
+                        placeholder="e.g. Cartel Play"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="register-website">Website (optional)</label>
+                      <input
+                        id="register-website"
+                        className="input"
+                        maxLength={200}
+                        value={website}
+                        onChange={(event) => setWebsite(event.target.value)}
+                        placeholder="https://..."
+                      />
+                    </div>
+                  </>
+                ) : null}
+                <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
+                  {busy ? 'Creating account…' : 'Create account'}
+                </button>
+              </form>
+              <p className="auth-switch">
+                Already have an account? <Link to="/login">Sign in</Link>
+              </p>
             </div>
-            <form className="form" onSubmit={submit}>
-              <div className="field">
-                <label htmlFor="register-name">Display name</label>
-                <input
-                  id="register-name"
-                  className="input"
-                  autoComplete="name"
-                  required
-                  minLength={2}
-                  maxLength={60}
-                  value={displayName}
-                  onChange={(event) => setDisplayName(event.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="register-email">Email</label>
-                <input
-                  id="register-email"
-                  className="input"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="register-password">Password</label>
-                <input
-                  id="register-password"
-                  className="input"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={10}
-                  maxLength={200}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-                <span className="field-hint">At least 10 characters. Stored as a salted scrypt hash.</span>
-              </div>
-              <label className="check" style={{ width: 'fit-content' }}>
-                <input type="checkbox" checked={isDeveloper} onChange={(event) => setIsDeveloper(event.target.checked)} />
-                I want to submit games as a developer
-              </label>
-              {isDeveloper ? (
-                <>
-                  <div className="field">
-                    <label htmlFor="register-studio">Studio name</label>
-                    <input
-                      id="register-studio"
-                      className="input"
-                      required
-                      minLength={2}
-                      maxLength={80}
-                      value={studioName}
-                      onChange={(event) => setStudioName(event.target.value)}
-                      placeholder="e.g. Cartel Studio"
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="register-website">Website (optional)</label>
-                    <input
-                      id="register-website"
-                      className="input"
-                      maxLength={200}
-                      value={website}
-                      onChange={(event) => setWebsite(event.target.value)}
-                      placeholder="https://…"
-                    />
-                  </div>
-                </>
-              ) : null}
-              <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
-                {busy ? 'Creating account…' : 'Create account'}
-              </button>
-            </form>
-            <p className="auth-switch">
-              Already have an account? <Link to="/login">Sign in</Link>
-            </p>
           </div>
         </div>
       </div>

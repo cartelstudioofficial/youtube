@@ -10,6 +10,7 @@ import { ControllerTune } from '../components/ControllerTune';
 import { controllerPrefStyle, loadControllerPrefs, saveControllerPrefs, type ControllerPrefs } from '../lib/controllerPrefs';
 import { useToast } from '../context/ToastContext';
 import { ErrorState } from '../components/Skeleton';
+import { BrandLoading } from '../components/BrandLoading';
 
 interface Identity {
   token: string;
@@ -375,7 +376,7 @@ export function Controller() {
       <div className="controller-page">
         <ControllerHeader />
         <div className="controller-wait">
-          <div className="spinner" />
+          <BrandLoading label={`Looking for room ${normalizedCode}`} />
           <p>Looking for room {normalizedCode}…</p>
         </div>
       </div>

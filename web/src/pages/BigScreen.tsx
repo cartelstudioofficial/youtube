@@ -6,6 +6,7 @@ import { ratioValue } from '../lib/format';
 import { controlsForGame, buttonKeyMap } from '../lib/controls';
 import { Icon } from '../components/Icons';
 import { PageLoading, ErrorState } from '../components/Skeleton';
+import { BrandLoading } from '../components/BrandLoading';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { cartelGameUrl, fetchCartelWarToken } from '../lib/cw';
@@ -480,15 +481,18 @@ export function BigScreen() {
                     ))}
                   </div>
                 ) : (
-                  <iframe
-                    ref={frameRef}
-                    src={frameSrc}
-                    title={`${game.name} big screen`}
-                    allow="fullscreen; gamepad; autoplay; focus-without-user-activation"
-                    allowFullScreen
-                    sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
-                    onLoad={() => setIframeLoaded(true)}
-                  />
+                  <>
+                    <iframe
+                      ref={frameRef}
+                      src={frameSrc}
+                      title={`${game.name} big screen`}
+                      allow="fullscreen; gamepad; autoplay; focus-without-user-activation"
+                      allowFullScreen
+                      sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads"
+                      onLoad={() => setIframeLoaded(true)}
+                    />
+                    {!iframeLoaded ? <BrandLoading className="bigscreen-frame-loading" label={`Loading ${game.name}`} /> : null}
+                  </>
                 )
               ) : (
                 <div className="host-stage-placeholder">
@@ -573,7 +577,7 @@ export function BigScreen() {
                     {copied ? 'Link copied' : 'Copy join link'}
                   </button>
                 </div>
-                <div className="room-qr">
+                <div className="room-qr scan-frame">
                   <img
                     alt={`QR code to join room ${room.code}`}
                     src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(room.qrSvg)}`}

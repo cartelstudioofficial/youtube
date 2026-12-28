@@ -1,17 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
-import type { HomeData } from '../lib/types';
+import type { Game, HomeData } from '../lib/types';
 import { useCatalogueEvents } from '../lib/realtime';
-import { RailSkeleton, ErrorState } from '../components/Skeleton';
-import { GameSection, SectionHead } from '../components/GameRail';
-import { GameCard } from '../components/GameCard';
+import { ErrorState } from '../components/Skeleton';
 import { Icon } from '../components/Icons';
+import { GameArtworkPreview } from '../components/GameArtworkPreview';
+import { BrandLoading } from '../components/BrandLoading';
+
+type Genre = 'all' | 'action' | 'racing' | 'strategy' | 'horror';
+
+function gameMatchesGenre(game: Game, genre: Genre) {
+  return genre === 'all' || `${game.category.slug} ${game.category.name}`.toLowerCase().includes(genre);
+}
 
 export function Home() {
   const [data, setData] = useState<HomeData | null>(null);
   const [error, setError] = useState('');
   const [featureIndex, setFeatureIndex] = useState(0);
+  const [genre, setGenre] = useState<Genre>('all');
   const navigate = useNavigate();
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -31,193 +38,55 @@ export function Home() {
     return () => controller.abort();
   }, [load]);
 
-  useCatalogueEvents(() => {
-    void load();
-  });
+  useCatalogueEvents(() => { void load(); });
 
-  const featured = data?.featured ?? [];
+  const featured = data?.featured.length ? data.featured : data?.popular ?? data?.trending ?? [];
   const current = featured.length ? featured[featureIndex % featured.length] : null;
+  const trending = useMemo(() => {
+    const seen = new Set<string>(current ? [current.id] : []);
+    return [...(data?.trending ?? []), ...(data?.popular ?? [])].filter((game) => {
+      if (seen.has(game.id)) return false;
+      seen.add(game.id);
+      return true;
+    }).slice(0, 3);
+  }, [data?.trending, data?.popular, current]);
+  const popular = useMemo(() => {
+    const source = data?.popular.length ? data.popular : data?.trending ?? [];
+    return source.filter((game) => gameMatchesGenre(game, genre)).slice(0, 5);
+  }, [data?.popular, data?.trending, genre]);
 
   useEffect(() => {
     if (featured.length < 2) return;
-    const timer = window.setInterval(() => {
-      setFeatureIndex((index) => (index + 1) % featured.length);
-    }, 8500);
+    const timer = window.setInterval(() => setFeatureIndex((index) => (index + 1) % featured.length), 8500);
     return () => window.clearInterval(timer);
   }, [featured.length]);
 
-  if (error) {
-    return (
-      <div className="container" style={{ paddingTop: 40 }}>
-        <ErrorState title="The catalogue did not load" message={error} onRetry={() => void load()} />
-      </div>
-    );
-  }
+  if (error) return <div className="container" style={{ paddingTop: 40 }}><ErrorState title="The arcade is taking a breather" message={error} onRetry={() => void load()} /></div>;
+  if (!data) return <BrandLoading className="home-hero-loading" label="Loading Cartel Play" />;
 
   return (
-    <div className="page">
-      <div className="container">
-        <section className="hero">
-          {current ? (
-            <div className="hero-shell">
-              {current.bannerUrl || current.coverUrl ? (
-                <div
-                  key={`media-${current.id}`}
-                  className="hero-media"
-                  style={{ backgroundImage: `url(${current.bannerUrl ?? current.coverUrl})` }}
-                  role="img"
-                  aria-label={`${current.name} artwork`}
-                />
-              ) : null}
-              {featured.length > 1 ? <div className="hero-timer" key={featureIndex} aria-hidden="true" /> : null}
-              <div className="hero-side">
-                <span className="badge">Featured</span>
-                {current.supportsBigScreen ? <span className="badge neutral">Big screen</span> : null}
-              </div>
-              <div className="hero-content" key={`content-${current.id}`}>
-                <div className="hero-kicker">
-                  <span className="live-dot" aria-hidden="true" />
-                  <span>Featured now</span>
+    <div className="page stitch-home">
+      <div className="stitch-home-shell">
+        <div className="stitch-home-main">
+          <section className="stitch-feature-row" aria-label="Featured and trending games">
+            {current ? (
+              <article className="stitch-hero">
+                <div className="stitch-hero-art"><GameArtworkPreview game={current} className="stitch-hero-preview" autoPlay /></div>
+                <div className="stitch-hero-scrim" />
+                <div className="stitch-hero-content">
+                  <div className="stitch-hero-tags"><span><Icon name="phone" size={14} /> {current.supportsMultiplayer ? 'Phone Controller Ready' : 'Instant browser play'}</span><b>{Math.max(1, current.playerMax)}+ playing</b></div>
+                  <div className="stitch-hero-copy"><h1>{current.name.toUpperCase()}</h1><h2>{current.supportsMultiplayer ? 'PLAY TOGETHER. WIN BIG.' : 'PLAY. DISCOVER. REPEAT.'}</h2><p>{current.shortDescription}</p></div>
+                  <div className="stitch-hero-actions"><div><button type="button" className="stitch-primary-button" onClick={() => navigate(`/play/${current.slug}`)}><Icon name="play" size={17} /> Play now</button><Link to={`/game/${current.slug}`} className="stitch-secondary-button"><Icon name="eye" size={16} /> Game details</Link></div><div className="stitch-hero-arrows"><button type="button" aria-label="Previous featured game" onClick={() => setFeatureIndex((featureIndex - 1 + featured.length) % featured.length)}><Icon name="arrow-left" size={18} /></button><button type="button" aria-label="Next featured game" onClick={() => setFeatureIndex((featureIndex + 1) % featured.length)}><Icon name="chevron-right" size={18} /></button></div></div>
                 </div>
-                <h1>{current.name}</h1>
-                <p>{current.shortDescription}</p>
-                <div className="hero-meta">
-                  <span>
-                    {current.playerMax > 1 ? `${current.playerMin}–${current.playerMax} players` : 'Single player'}
-                  </span>
-                  <span className="sep" aria-hidden="true" />
-                  <span>{current.category.name}</span>
-                  <span className="sep" aria-hidden="true" />
-                  <span>{current.studioLabel}</span>
-                </div>
-                <div className="hero-actions">
-                  <button type="button" className="btn btn-primary btn-lg" onClick={() => navigate(`/play/${current.slug}`)}>
-                    <Icon name="play" size={16} />
-                    Play now
-                  </button>
-                  <Link to={`/game/${current.slug}`} className="btn btn-ghost btn-lg">
-                    Game details
-                  </Link>
-                  {current.supportsBigScreen ? (
-                    <Link to={`/bigscreen/${current.slug}`} className="btn btn-secondary btn-lg vendor-hide">
-                      <Icon name="monitor" size={16} />
-                      Host a room
-                    </Link>
-                  ) : null}
-                </div>
-              </div>
-              {featured.length > 1 ? (
-                <div className="hero-dots" aria-label="Featured games">
-                  {featured.map((game, index) => (
-                    <button
-                      key={game.id}
-                      type="button"
-                      className={index === featureIndex % featured.length ? 'active' : ''}
-                      aria-label={`Show ${game.name}`}
-                      aria-current={index === featureIndex % featured.length}
-                      onClick={() => setFeatureIndex(index)}
-                    >
-                      {index === featureIndex % featured.length ? <span className="dot-fill" /> : null}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            <div className="skeleton" style={{ height: 430, borderRadius: 28 }} />
-          )}
+                <div className="stitch-hero-dots">{featured.slice(0, 6).map((game, index) => <button key={game.id} type="button" className={index === featureIndex % Math.min(featured.length, 6) ? 'active' : ''} onClick={() => setFeatureIndex(index)} aria-label={`Show ${game.name}`} />)}</div>
+              </article>
+            ) : <article className="stitch-hero stitch-empty"><h1>Find your next game.</h1><Link to="/games" className="stitch-primary-button">Browse games <Icon name="arrow-right" size={16} /></Link></article>}
 
-          {data?.categories?.length ? (
-            <div className="chip-row" style={{ marginTop: 18 }}>
-              {data.categories
-                .filter((category) => category.count > 0)
-                .map((category) => (
-                  <Link key={category.slug} to={`/games?category=${category.slug}`} className="chip">
-                    {category.name}
-                    <span style={{ color: 'var(--muted-2)', marginLeft: 6 }}>{category.count}</span>
-                  </Link>
-                ))}
-            </div>
-          ) : null}
-        </section>
+            <aside className="stitch-trending"><div className="stitch-section-title"><h2><Icon name="spark" size={18} /> Trending now</h2><Link to="/games" aria-label="View all games"><Icon name="arrow-right" size={16} /></Link></div><div className="stitch-trending-list">{trending.map((game) => <Link key={game.id} to={`/game/${game.slug}`} className="stitch-trending-card"><span className="stitch-round-art"><GameArtworkPreview game={game} className="stitch-trending-preview" /></span><span><strong>{game.name}</strong><small>{game.category.name} · {game.supportsMultiplayer ? 'Squad up' : 'Play now'}</small></span><Icon name="chevron-right" size={15} /></Link>)}{!trending.length ? <p className="home-empty-inline">New games are on the way.</p> : null}</div></aside>
+          </section>
 
-        {!data ? (
-          <>
-            <section className="section">
-              <div className="section-head">
-                <div className="skeleton" style={{ height: 26, width: 200 }} />
-              </div>
-              <RailSkeleton />
-            </section>
-            <section className="section">
-              <div className="section-head">
-                <div className="skeleton" style={{ height: 26, width: 160 }} />
-              </div>
-              <RailSkeleton />
-            </section>
-          </>
-        ) : null}
-
-        {data ? (
-          <>
-            <GameSection title="Trending this week" subtitle="What people are playing right now" games={data.trending} href="/games?sort=popular" />
-            <GameSection title="New releases" subtitle="Fresh builds, published through review" games={data.newReleases} href="/games?sort=newest" />
-            <GameSection title="Popular all-time" games={data.popular} href="/games?sort=popular" />
-            <GameSection
-              title="Big screen, phone controllers"
-              subtitle="Host a room, scan the code, play together"
-              games={data.bigScreen}
-              href="/games?mode=bigscreen"
-            />
-
-            {data.action.length ? (
-              <section className="section">
-                <SectionHead title="Action" subtitle="Reflexes, movement, momentum" href="/games?category=action" />
-                <div className="game-grid">
-                  {data.action.slice(0, 8).map((game) => (
-                    <GameCard key={game.id} game={game} />
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-            {data.puzzle.length ? (
-              <section className="section">
-                <SectionHead title="Puzzle" subtitle="Slow down and think it through" href="/games?category=puzzle" />
-                <div className="game-grid">
-                  {data.puzzle.slice(0, 8).map((game) => (
-                    <GameCard key={game.id} game={game} />
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-            {data.arcade.length ? (
-              <section className="section">
-                <SectionHead title="Arcade" subtitle="Short rounds, high scores" href="/games?category=arcade" />
-                <div className="game-grid">
-                  {data.arcade.slice(0, 8).map((game) => (
-                    <GameCard key={game.id} game={game} />
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-            <GameSection title="Multiplayer" subtitle="Share the screen or the room" games={data.multiplayer} href="/games?mode=multiplayer" />
-            <GameSection title="Mobile supported" subtitle="Built for touch, plays in portrait or landscape" games={data.mobile} href="/games?device=MOBILE" />
-            <GameSection title="Recently added" games={data.recentlyAdded} href="/games?sort=newest" />
-          </>
-        ) : null}
-
-        {data && !data.trending.length && !data.newReleases.length ? (
-          <div className="empty" style={{ marginTop: 48 }}>
-            <strong>No games published yet</strong>
-            <p>The catalogue is empty. Once the first build is approved it will appear here instantly.</p>
-            <Link to="/developer" className="btn btn-secondary btn-sm">
-              Open the developer console
-            </Link>
-          </div>
-        ) : null}
+          <section className="stitch-popular" aria-label="Popular games"><div className="stitch-popular-head"><div className="stitch-section-title"><h2><Icon name="gamepad" size={20} /> Popular games</h2></div><div className="stitch-genre-pills" role="tablist" aria-label="Filter games by genre">{(['all', 'action', 'racing', 'strategy', 'horror'] as Genre[]).map((item) => <button key={item} type="button" className={genre === item ? 'active' : ''} onClick={() => setGenre(item)}>{item[0].toUpperCase() + item.slice(1)}</button>)}</div><Link className="stitch-view-all" to="/games">View all <Icon name="arrow-right" size={15} /></Link></div><div className="stitch-game-grid">{popular.map((game) => <Link key={game.id} to={`/game/${game.slug}`} className="stitch-game-card"><span className="stitch-game-art"><GameArtworkPreview game={game} /><span className="stitch-game-open"><Icon name="arrow-right" size={15} /></span></span><span className="stitch-game-info"><strong>{game.name}</strong><small>{game.supportsMultiplayer ? `${game.playerMax} players · ` : ''}{game.category.name}</small></span></Link>)}{!popular.length ? <p className="home-empty-inline">No games in this genre yet.</p> : null}</div></section>
+        </div>
       </div>
     </div>
   );

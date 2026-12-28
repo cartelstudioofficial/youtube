@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+﻿import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, hasRole } from '../context/AuthContext';
-import { AmbientBackground } from './AmbientBackground';
 import { Logo } from './Logo';
 import { Icon } from './Icons';
 import { NotificationBell } from './NotificationBell';
@@ -92,6 +91,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const [railCollapsed, setRailCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('cartel-rail-collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.body.classList.toggle('rail-collapsed', railCollapsed);
+    try {
+      window.localStorage.setItem('cartel-rail-collapsed', String(railCollapsed));
+    } catch {
+      // The layout still works when storage is unavailable.
+    }
+    return () => document.body.classList.remove('rail-collapsed');
+  }, [railCollapsed]);
 
   useEffect(() => {
     if (location.pathname === '/games') {
@@ -114,10 +130,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <AmbientBackground />
       <header className="site-header">
         <div className="container">
           <Logo />
+          <button
+            type="button"
+            className="rail-toggle"
+            aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-controls="launcher-rail"
+            aria-pressed={railCollapsed}
+            title={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => setRailCollapsed((value) => !value)}
+          >
+            <Icon name="menu" size={18} />
+          </button>
           <nav className="main-nav" aria-label="Main navigation">
             <NavLink to="/" end className={({ isActive }) => (isActive ? 'active' : '')}>
               Discover
@@ -155,6 +181,22 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
+      <aside id="launcher-rail" className="launcher-rail" aria-label="Launcher navigation">
+        <div className="launcher-rail-brand"><Logo /></div>
+        <nav aria-label="Primary">
+          <NavLink to="/" end className={({ isActive }) => `launcher-rail-link ${isActive ? 'active' : ''}`}><Icon name="grid" size={17} /><span>Home</span></NavLink>
+          <NavLink to="/games" className={({ isActive }) => `launcher-rail-link ${isActive && !bigScreenActive && !mobileActive ? 'active' : ''}`}><Icon name="gamepad" size={17} /><span>Games</span></NavLink>
+          <Link to="/games?mode=bigscreen" className={`launcher-rail-link ${bigScreenActive ? 'active' : ''}`}><Icon name="monitor" size={17} /><span>Big Screen</span></Link>
+          <Link to="/games?device=MOBILE" className={`launcher-rail-link ${mobileActive ? 'active' : ''}`}><Icon name="phone" size={17} /><span>Mobile</span></Link>
+          <NavLink to="/console" className={({ isActive }) => `launcher-rail-link ${isActive ? 'active' : ''}`}><Icon name="qr" size={17} /><span>Console</span></NavLink>
+        </nav>
+        <nav className="launcher-rail-bottom" aria-label="Account and tools">
+          {user && hasRole(user, 'DEVELOPER', 'ADMIN', 'SUPER_ADMIN') ? <Link to="/developer" className="launcher-rail-link"><Icon name="upload" size={17} /><span>Studio</span></Link> : null}
+          {user && hasRole(user, 'ADMIN', 'SUPER_ADMIN') ? <Link to="/admin" className="launcher-rail-link"><Icon name="shield" size={17} /><span>Admin</span></Link> : null}
+          <NavLink to={user ? '/account' : '/login'} className={({ isActive }) => `launcher-rail-link ${isActive ? 'active' : ''}`}><Icon name="users" size={17} /><span>{user ? 'Profile' : 'Sign in'}</span></NavLink>
+          {user ? <div className="launcher-rail-player"><span className="launcher-rail-avatar">{(user.displayName || user.email).slice(0, 1).toUpperCase()}</span><span><strong>{user.displayName || 'Player'}</strong><small><i /> Online</small></span></div> : null}
+        </nav>
+      </aside>
       <main className="app-main" key={location.pathname}>{children}</main>
 
       <footer className="site-footer">
@@ -210,6 +252,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Icon name="monitor" size={19} />
           <span>Big screen</span>
         </Link>
+        <NavLink to="/console" className={({ isActive }) => (isActive ? 'active' : '')}>
+          <Icon name="qr" size={19} />
+          <span>Console</span>
+        </NavLink>
         <NavLink to={user ? '/account' : '/login'}>
           <Icon name="users" size={19} />
           <span>{user ? 'Account' : 'Sign in'}</span>

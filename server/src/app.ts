@@ -87,7 +87,7 @@ export function createApiApp(): express.Express {
   // serve the game content paths through the API origin by proxying to the
   // internal game content server. When GAME_ORIGIN is the API origin the game
   // iframe loads from the same public URL, so no second port is needed.
-  const gameContentPrefixes = ['/g/', '/sdk/', '/__cartel/', '/ctrl/', '/preview/', '/preview-game/'];
+  const gameContentPrefixes = ['/g/', '/sdk/', '/__cartel/', '/ctrl/', '/media/', '/preview/', '/preview-game/'];
   app.use((req, res, next) => {
     if (config.gamePort === config.port) return next();
     if (!gameContentPrefixes.some((prefix) => req.path.startsWith(prefix))) return next();

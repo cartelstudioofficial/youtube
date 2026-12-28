@@ -53,7 +53,7 @@ const buttonSchema = z.object({
     // Keyboard codes plus the two mouse buttons the input bridge can drive
     // (Mouse0 fires, Mouse2 aims), which gamepad-style presets like CARTEL WAR use.
     .regex(
-      /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Tab|ShiftLeft|ShiftRight|ControlLeft|ControlRight|Numpad[0-9]|Mouse[02])$/,
+      /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Tab|ShiftLeft|ShiftRight|ControlLeft|ControlRight|Numpad([0-9]|Divide|Multiply|Add|Subtract|Decimal)|Mouse[02])$/,
     ),
 });
 
@@ -73,7 +73,7 @@ const contextSchema = z.object({
           right: z.string().max(24),
         }),
         buttons: z.array(buttonSchema).max(16),
-        hints: z.string().max(160).default(''),
+        hints: z.string().max(240).default(''),
       }),
     })
     .nullable()
@@ -648,6 +648,156 @@ export function consoleStats(): { activeConsoles: number; phones: number } {
     phones += [...session.phones.values()].filter((phone) => phone.connected).length;
   }
   return { activeConsoles: sessions.size, phones };
+}
+
+// ---- Online 1v1 rooms ----------------------------------------------------
+// Lockstep input relay for fixed-timestep versus games: two signed-in
+// players join a 6-character room code, both clients run the same local
+// versus match, and per-tick held/tap key sets are relayed both ways. The
+// server never touches game state; it only pairs sockets and forwards.
+
+interface OnlinePeer {
+  socket: WebSocket;
+  slot: number;
+  ready: boolean;
+  inputWindow: { count: number; resetAt: number };
+}
+
+interface OnlineRoom {
+  code: string;
+  createdAt: number;
+  peers: Map<number, OnlinePeer>;
+}
+
+const onlineRooms = new Map<string, OnlineRoom>();
+const ONLINE_CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
+const KEY_CODE_RE =
+  /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Tab|ShiftLeft|ShiftRight|ControlLeft|ControlRight|Numpad([0-9]|Divide|Multiply|Add|Subtract|Decimal)|Mouse[02]|Comma|Period|Slash|Semicolon|Quote|BracketLeft|BracketRight|Minus|Equal|Backslash)$/;
+
+function onlineCode(): string {
+  let code = '';
+  for (let i = 0; i < 6; i += 1) code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
+  return code;
+}
+
+function cleanKeyList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value.slice(0, 24)) {
+    const code = String(item);
+    if (KEY_CODE_RE.test(code) && !out.includes(code)) out.push(code);
+  }
+  return out;
+}
+
+function onlineRateLimited(peer: OnlinePeer): boolean {
+  const now = Date.now();
+  if (now > peer.inputWindow.resetAt) {
+    peer.inputWindow = { count: 0, resetAt: now + 1000 };
+  }
+  peer.inputWindow.count += 1;
+  return peer.inputWindow.count > 300;
+}
+
+export function handleOnlineSocket(
+  ws: WebSocket,
+  mode: string,
+  codeInput: string,
+  sendJson: (socket: WebSocket, payload: unknown) => void,
+): void {
+  let room: OnlineRoom | null = null;
+  let peer: OnlinePeer | null = null;
+
+  const leave = () => {
+    if (!room || !peer) return;
+    room.peers.delete(peer.slot);
+    const other = room.peers.get(peer.slot === 1 ? 2 : 1);
+    if (other) sendJson(other.socket, { type: 'online:peer-left' });
+    if (!room.peers.size) onlineRooms.delete(room.code);
+    room = null;
+    peer = null;
+  };
+
+  if (mode === 'create') {
+    let code = onlineCode();
+    for (let attempt = 0; attempt < 12 && onlineRooms.has(code); attempt += 1) code = onlineCode();
+    room = { code, createdAt: Date.now(), peers: new Map() };
+    onlineRooms.set(code, room);
+    peer = { socket: ws, slot: 1, ready: false, inputWindow: { count: 0, resetAt: 0 } };
+    room.peers.set(1, peer);
+    sendJson(ws, { type: 'online:joined', code, slot: 1 });
+  } else if (mode === 'join') {
+    const code = codeInput.trim().toUpperCase();
+    const target = ONLINE_CODE_RE.test(code) ? onlineRooms.get(code) : undefined;
+    if (!target || target.peers.has(2)) {
+      sendJson(ws, { type: 'online:error', message: 'Room not found or already full. Check the code and try again.' });
+      ws.close(4000, 'room unavailable');
+      return;
+    }
+    room = target;
+    peer = { socket: ws, slot: 2, ready: false, inputWindow: { count: 0, resetAt: 0 } };
+    room.peers.set(2, peer);
+    sendJson(ws, { type: 'online:joined', code: room.code, slot: 2 });
+    const host = room.peers.get(1);
+    if (host) sendJson(host.socket, { type: 'online:peer', present: true });
+    // Fallback: auto-start once both peers are present. The bridge polls for the
+    // title/char-select screens and only arms netplay when it clicks FIGHT, so an
+    // early start message is safe (and we still also start on mutual ready).
+    setTimeout(() => {
+      if (!room) return;
+      const h = room.peers.get(1);
+      const g = room.peers.get(2);
+      if (h && g) {
+        sendJson(h.socket, { type: 'online:start' });
+        sendJson(g.socket, { type: 'online:start' });
+      }
+    }, 4000);
+  } else {
+    sendJson(ws, { type: 'online:error', message: 'Online room mode is required.' });
+    ws.close(4000, 'bad online mode');
+    return;
+  }
+
+  ws.on('message', (raw: Buffer) => {
+    let message: any;
+    try {
+      message = JSON.parse(raw.toString());
+    } catch {
+      return;
+    }
+    if (!message || typeof message.type !== 'string' || !room || !peer) return;
+    if (message.type === 'ping') {
+      sendJson(ws, { type: 'pong' });
+      return;
+    }
+    const other = room.peers.get(peer.slot === 1 ? 2 : 1);
+    if (message.type === 'online:input') {
+      if (onlineRateLimited(peer)) return;
+      const tick = Number(message.tick);
+      if (!Number.isInteger(tick) || tick < 0) return;
+      if (!other) return;
+      sendJson(other.socket, {
+        type: 'online:input',
+        from: peer.slot,
+        tick,
+        held: cleanKeyList(message.held),
+        taps: cleanKeyList(message.taps),
+      });
+      return;
+    }
+    if (message.type === 'online:ready') {
+      peer.ready = true;
+      if (other) sendJson(other.socket, { type: 'online:peer-ready' });
+      const host = room.peers.get(1);
+      const guest = room.peers.get(2);
+      if (host?.ready && guest?.ready) {
+        sendJson(host.socket, { type: 'online:start' });
+        sendJson(guest.socket, { type: 'online:start' });
+      }
+    }
+  });
+  ws.on('close', leave);
+  ws.on('error', leave);
 }
 
 export function startConsoleCleanup(): void {

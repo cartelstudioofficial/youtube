@@ -9,7 +9,7 @@ export function Account() {
 
   if (!ready) {
     return (
-      <div className="page">
+      <div className="page account-page">
         <PageLoading label="Loading your account" />
       </div>
     );
@@ -17,14 +17,19 @@ export function Account() {
 
   if (!user) {
     return (
-      <div className="page">
+      <div className="page account-page">
         <div className="container">
-          <div className="empty" style={{ marginTop: 60 }}>
+          <div className="empty account-signout-card">
+            <span className="account-signout-mark" aria-hidden="true">
+              <Icon name="gamepad" size={21} />
+            </span>
+            <p className="eyebrow account-signout-kicker">Your Cartel Play account</p>
             <strong>You are signed out</strong>
             <p>Sign in to manage your account, submissions and notifications.</p>
             <Link to="/login" className="btn btn-primary btn-sm">
               Sign in
             </Link>
+            <Link to="/" className="account-signout-back">Back to the launcher <Icon name="arrow-right" size={14} /></Link>
           </div>
         </div>
       </div>
@@ -35,7 +40,7 @@ export function Account() {
   const isAdmin = hasRole(user, 'ADMIN', 'SUPER_ADMIN');
 
   return (
-    <div className="page">
+    <div className="page account-page">
       <div className="container" style={{ maxWidth: 900 }}>
         <header className="console-head">
           <div>

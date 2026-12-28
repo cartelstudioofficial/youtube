@@ -24,7 +24,9 @@ export type GamepadButtonId =
   | 'a'
   | 'guide'
   | 'back'
-  | 'start';
+  | 'start'
+  | 'sp4'
+  | 'max';
 
 const DEFAULT_LABELS: Record<GamepadButtonId, string> = {
   lt: 'LT',
@@ -38,6 +40,8 @@ const DEFAULT_LABELS: Record<GamepadButtonId, string> = {
   guide: 'Guid',
   back: 'Back',
   start: 'Start',
+  sp4: 'SP4',
+  max: 'MAX',
 };
 
 interface FullGamepadProps {
@@ -363,6 +367,28 @@ export function FullGamepad({
           onInput={onInput}
           haptics={haptics}
         />
+        {/* Optional extra power buttons (fighting games ship both through
+            captions, e.g. a 4th special and a MAX-power move). */}
+        {captions?.sp4 ? (
+          <PadButton
+            id="sp4"
+            label={label('sp4')}
+            caption={captions.sp4}
+            className="cp-key sp4"
+            onInput={onInput}
+            haptics={haptics}
+          />
+        ) : null}
+        {captions?.max ? (
+          <PadButton
+            id="max"
+            label={label('max')}
+            caption={captions.max}
+            className="cp-key max"
+            onInput={onInput}
+            haptics={haptics}
+          />
+        ) : null}
 
         <div className="cp-face" aria-label="Action buttons" data-hud-id="face" style={hudStyle('face')}>
           <PadButton id="y" label={label('y')} caption={captions?.y} className="cp-key face y" onInput={onInput} haptics={haptics} />

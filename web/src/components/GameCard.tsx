@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { Game } from '../lib/types';
 import { formatCount, timeAgo } from '../lib/format';
 import { Icon } from './Icons';
+import { GameArtworkPreview } from './GameArtworkPreview';
 
 function isNew(publishedAt: string | null): boolean {
   if (!publishedAt) return false;
@@ -12,11 +13,7 @@ export function GameCard({ game }: { game: Game }) {
   return (
     <Link to={`/game/${game.slug}`} className="game-card" aria-label={`${game.name} — ${game.shortDescription}`}>
       <div className="game-card-media">
-        {game.coverUrl ? (
-          <img src={game.coverUrl} alt="" loading="lazy" width={480} height={300} />
-        ) : (
-          <div style={{ width: '100%', height: '100%', background: 'linear-gradient(145deg, #382d52, #17141f)' }} />
-        )}
+        <GameArtworkPreview game={game} />
         <div className="game-card-badges">
           {game.supportsBigScreen ? <span className="badge">Big screen</span> : null}
           {isNew(game.publishedAt) && !game.supportsBigScreen ? <span className="badge neutral">New</span> : null}

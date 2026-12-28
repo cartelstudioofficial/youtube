@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -185,9 +185,44 @@ async function sendCompressed(
   }
 }
 
-const BRIDGE_TAG = '<script src="/__cartel/bridge.js?v=20261217a"></script>';
+/**
+ * Serves a pre-compressed `.br` / `.gz` sidecar when one was written at build
+ * time (see scripts/precompress-game-assets.mjs), so the first player after a
+ * deploy does not wait for on-the-fly compression on a small CPU.
+ */
+async function sendPrecompressed(
+  req: express.Request,
+  res: express.Response,
+  abs: string,
+  sourceMtimeMs: number,
+): Promise<boolean> {
+  const accept = String(req.headers['accept-encoding'] ?? '').toLowerCase();
+  const wantsBr = /\bbr\b/.test(accept);
+  const wantsGz = /\bgzip\b/.test(accept);
+  if (!wantsBr && !wantsGz) return false;
+  const candidates: Array<{ encoding: string; file: string }> = [];
+  if (wantsBr) candidates.push({ encoding: 'br', file: `${abs}.br` });
+  if (wantsGz || wantsBr) candidates.push({ encoding: 'gzip', file: `${abs}.gz` });
+  for (const candidate of candidates) {
+    try {
+      const stat = await fs.stat(candidate.file);
+      if (!stat.isFile() || stat.size === 0) continue;
+      // Ignore stale sidecars from an older build of the same game file.
+      if (sourceMtimeMs > stat.mtimeMs + 1000) continue;
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Encoding', candidate.encoding);
+      res.sendFile(candidate.file);
+      return true;
+    } catch {
+      /* try the next candidate / fall back to on-the-fly compression */
+    }
+  }
+  return false;
+}
+
+const BRIDGE_TAG = '<script src="/__cartel/bridge.js?v=20261225a"></script>';
 const SDK_TAG = '<script src="/sdk/cartel-play-sdk.js"></script>';
-const BOOT_TAG = '<script src="/__cartel/boot.js?v=20261216a"></script>';
+const BOOT_TAG = '<script src="/__cartel/boot.js?v=20261220b"></script>';
 
 function injectPlatformScripts(html: string): string {
   const tags: string[] = [];
@@ -248,6 +283,7 @@ async function serveFromRoot(
     return;
   }
   if (COMPRESSIBLE_EXT.has(ext)) {
+    if (await sendPrecompressed(req, res, abs, stat.mtimeMs)) return;
     const body = await fs.readFile(abs);
     await sendCompressed(req, res, body, { cacheKey: abs, mtimeMs: stat.mtimeMs, size: stat.size });
     return;
@@ -259,7 +295,7 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'cartel-play-game-content', origin: config.gameOrigin });
 });
 
-app.get('/assets/:key', async (req, res, next) => {
+app.get(['/assets/:key', '/media/:key'], async (req, res, next) => {
   try {
     const key = req.params.key;
     if (!/^[a-zA-Z0-9._-]+\.(png|jpg|jpeg|gif|webp|svg)$/.test(key)) {
@@ -498,3 +534,4 @@ export async function startGameContentServer(): Promise<import('node:http').Serv
     });
   });
 }
+

@@ -14,7 +14,7 @@ export interface GameControls {
   /** Keyboard legend shown on the desktop gate. */
   keys: string;
   /** Game-specific words printed under the face buttons on the full pad. */
-  padCaptions?: Partial<Record<'a' | 'b' | 'x' | 'y', string>>;
+  padCaptions?: Partial<Record<string, string>>;
   /** Keyboard map used for player two's phone when the game shares one screen. */
   playerTwo?: {
     movement: GameControls['movement'];
@@ -24,6 +24,8 @@ export interface GameControls {
   splitPlayers?: boolean;
   /** The build ships its own polished touch controls, so mobile mode skips the overlay pad. */
   nativeTouch?: boolean;
+  /** Fixed-timestep versus build with lockstep online 1v1 over room codes. */
+  online?: boolean;
 }
 
 const GAMEPAD_LABELS: Record<string, string> = {
@@ -186,6 +188,100 @@ const PRESETS: Record<string, Partial<GameControls>> = {
     // CARTEL WAR ships its own in-game touch HUD; mobile play uses that
     // directly instead of drawing the site controller over it.
     nativeTouch: true,
+  },
+  'cartel-combat': {
+    layout: 'gamepad',
+    movement: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' },
+    buttons: [
+      ...gamepadButtons({
+        a: 'KeyJ',
+        b: 'KeyK',
+        x: 'Space',
+        y: 'KeyL',
+        lt: 'KeyH',
+        rt: 'KeyO',
+        lb: 'KeyU',
+        rb: 'KeyI',
+        back: 'Escape',
+        start: 'Enter',
+        guide: 'KeyF',
+      }),
+      { id: 'sp4', label: 'SP4', code: 'KeyY' },
+      { id: 'max', label: 'MAX', code: 'KeyP' },
+    ],
+    hints: 'Stick moves/jumps. A light, B heavy, X dash, Y block. LB/RB/LT/SP4 specials, RT ult, MAX, Guide finisher. Block+LB shield, Block+A throw.',
+    keys: 'WASD move/jump, J light, K heavy, Space dash, L block, U/I/H/Y specials, O ultimate, P MAX, F finisher',
+    padCaptions: { a: 'Light', b: 'Heavy', x: 'Dash', y: 'Block', lb: 'Low', rb: 'Med', lt: 'High', rt: 'Ult', sp4: 'Special', max: 'Power', guide: 'Finisher' },
+    // Second phone in Console mode drives the game's local player two.
+    playerTwo: {
+      movement: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' },
+      buttons: [
+        ...gamepadButtons({
+          a: 'Numpad1',
+          b: 'Numpad2',
+          x: 'Numpad0',
+          y: 'Numpad3',
+          lt: 'Numpad7',
+          rt: 'Numpad6',
+          lb: 'Numpad4',
+          rb: 'Numpad5',
+          back: 'Escape',
+          start: 'Enter',
+          guide: 'Numpad9',
+        }),
+        { id: 'sp4', label: 'SP4', code: 'NumpadDivide' },
+        { id: 'max', label: 'MAX', code: 'NumpadMultiply' },
+      ],
+    },
+    // Game ships its own Pillowfort mobile touch controls.
+    nativeTouch: true,
+    online: true,
+  },
+  'primal-clash-arena': {
+    layout: 'gamepad',
+    movement: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' },
+    buttons: [
+      ...gamepadButtons({
+        a: 'KeyJ',
+        b: 'KeyK',
+        x: 'Space',
+        y: 'KeyL',
+        lt: 'KeyH',
+        rt: 'KeyO',
+        lb: 'KeyU',
+        rb: 'KeyI',
+        back: 'Escape',
+        start: 'Enter',
+        guide: 'KeyF',
+      }),
+      { id: 'sp4', label: 'SP4', code: 'KeyY' },
+      { id: 'max', label: 'MAX', code: 'KeyP' },
+    ],
+    hints: 'Stick moves/jumps. A light, B heavy, X dash, Y block. LB/RB/LT/SP4 specials, RT ult, MAX, Guide finisher. Block+LB shield, Block+A throw.',
+    keys: 'WASD move/jump, J light, K heavy, Space dash, L block, U/I/H/Y specials, O ultimate, P MAX, F finisher',
+    padCaptions: { a: 'Light', b: 'Heavy', x: 'Dash', y: 'Block', lb: 'Low', rb: 'Med', lt: 'High', rt: 'Ult', sp4: 'Special', max: 'Power', guide: 'Finisher' },
+    playerTwo: {
+      movement: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' },
+      buttons: [
+        ...gamepadButtons({
+          a: 'Numpad1',
+          b: 'Numpad2',
+          x: 'Numpad0',
+          y: 'Numpad3',
+          lt: 'Numpad7',
+          rt: 'Numpad6',
+          lb: 'Numpad4',
+          rb: 'Numpad5',
+          back: 'Escape',
+          start: 'Enter',
+          guide: 'Numpad9',
+        }),
+        { id: 'sp4', label: 'SP4', code: 'NumpadDivide' },
+        { id: 'max', label: 'MAX', code: 'NumpadMultiply' },
+      ],
+    },
+    nativeTouch: true,
+    online: true,
   },
   'arena-clash': {
     layout: 'joystick',

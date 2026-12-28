@@ -1,6 +1,9 @@
-import { useEffect } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { AmbientBackground } from './components/AmbientBackground';
+import { BootSequence } from './components/BootSequence';
+import { useAuth } from './context/AuthContext';
 import { Home } from './pages/Home';
 import { Browse } from './pages/Browse';
 import { GameDetail } from './pages/GameDetail';
@@ -44,9 +47,37 @@ function Shell({ children }: { children: React.ReactNode }) {
   return <AppShell>{children}</AppShell>;
 }
 
+function BootGate() {
+  const { ready } = useAuth();
+  const [show, setShow] = useState(true);
+  const [minElapsed, setMinElapsed] = useState(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setMinElapsed(true), 700);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    if (ready && minElapsed) {
+      // let the exit animation play; BootSequence will call onDone
+    }
+  }, [ready, minElapsed]);
+
+  if (!show) return null;
+  const canExit = ready && minElapsed;
+  return (
+    <BootSequence
+      ready={canExit}
+      onDone={() => setShow(false)}
+    />
+  );
+}
+
 export function App() {
   return (
     <>
+      <AmbientBackground />
+      <BootGate />
       <ScrollToTop />
       <Routes>
         {/* Immersive surfaces render without the storefront chrome. */}

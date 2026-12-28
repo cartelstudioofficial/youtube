@@ -82,7 +82,9 @@ export async function removeKey(key: string): Promise<void> {
 }
 
 export function assetUrl(key: string): string {
-  return `${config.gameOrigin}/assets/${encodeURIComponent(key)}`;
+  // Served under /media rather than /assets: in single-origin deployments
+  // /assets is the web app's own bundle directory, so covers must not collide.
+  return `${config.gameOrigin}/media/${encodeURIComponent(key)}`;
 }
 
 export async function savePackage(buffer: Buffer, id: string): Promise<string> {

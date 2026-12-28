@@ -6,7 +6,7 @@ import { ratioValue } from '../lib/format';
 import { controlsForGame, buttonKeyMap, type GameControls } from '../lib/controls';
 import { Icon } from '../components/Icons';
 import { PageLoading, ErrorState } from '../components/Skeleton';
-import { TouchGamepad, type GamepadInput } from '../components/TouchGamepad';
+import type { GamepadInput } from '../components/TouchGamepad';
 import { useConsole } from '../context/ConsoleContext';
 import { useAuth } from '../context/AuthContext';
 import { cartelGameUrl, fetchCartelWarToken } from '../lib/cw';
@@ -17,7 +17,7 @@ interface PlaySession {
   aspectRatio: string;
 }
 
-type PlayMode = 'desktop' | 'mobile' | 'console';
+type PlayMode = 'desktop' | 'mobile' | 'console' | 'online';
 
 function withOrigin(playUrl: string, token?: string | null): string {
   return cartelGameUrl(playUrl, token ?? null);
@@ -48,6 +48,15 @@ export function Player() {
   const [gameOver, setGameOver] = useState(false);
   const [consoleStarting, setConsoleStarting] = useState(false);
   const [consoleError, setConsoleError] = useState('');
+  const [onlineSlot, setOnlineSlot] = useState(0);
+  const [onlineCode, setOnlineCode] = useState('');
+  const [onlinePeerPresent, setOnlinePeerPresent] = useState(false);
+  const [coarsePointer] = useState(
+    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches),
+  );
+  const onlineWsRef = useRef<WebSocket | null>(null);
+  const onlineSlotRef = useRef(0);
+  const connectOnlineRef = useRef<(mode: 'create' | 'join', code?: string) => void>(() => {});
   const [consoleAutoStarted, setConsoleAutoStarted] = useState(false);
   const [winner, setWinner] = useState<{ slot: number; lap: number | null } | null>(null);
   const [splitLoaded, setSplitLoaded] = useState<Record<number, boolean>>({});
@@ -59,6 +68,7 @@ export function Player() {
   const stageRef = useRef<HTMLDivElement>(null);
   const loadedAt = useRef(0);
   const modeRef = useRef<PlayMode | null>(null);
+  const isMobile = playMode === 'mobile';
 
   const mode = useMemo(() => {
     if (!game) return 'SOLO';
@@ -200,19 +210,124 @@ export function Player() {
     [session],
   );
 
-  const virtualInput = useCallback(
-    (input: GamepadInput) => {
-      if (playMode === 'console') {
-        // Console mode: the phone already sends canonical input; the host forwards it.
-        return;
+  const closeOnlineSocket = useCallback(() => {
+    const ws = onlineWsRef.current;
+    onlineWsRef.current = null;
+    onlineSlotRef.current = 0;
+    if (ws) {
+      ws.onclose = null;
+      ws.onerror = null;
+      try {
+        ws.close();
+      } catch {
+        /* ignore */
       }
-      sendToGame({
-        type: 'cp:virtual-input',
-        input: { ...input, map: controls.movement, keys: buttonKeyMap(controls) },
-      });
-    },
-    [controls, playMode, sendToGame],
-  );
+    }
+  }, []);
+
+  const connectOnline = (roomMode: 'create' | 'join', codeInput?: string) => {
+      closeOnlineSocket();
+      setOnlinePeerPresent(roomMode === 'join');
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const query =
+        roomMode === 'join'
+          ? `role=online&mode=join&code=${encodeURIComponent((codeInput || '').trim().toUpperCase())}`
+          : 'role=online&mode=create';
+      const ws = new WebSocket(`${protocol}//${window.location.host}/ws?${query}`);
+      onlineWsRef.current = ws;
+      ws.onmessage = (event) => {
+        let data: Record<string, unknown>;
+        try {
+          data = JSON.parse(String(event.data)) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        if (data.type === 'online:joined') {
+          const slot = Number(data.slot) || 1;
+          onlineSlotRef.current = slot;
+          setOnlineSlot(slot);
+          setOnlineCode(String(data.code || ''));
+          void start('online');
+          return;
+        }
+        if (data.type === 'online:input') {
+          sendToGame({
+            type: 'cp:net-remote',
+            tick: Number(data.tick) || 0,
+            held: Array.isArray(data.held) ? data.held : [],
+            taps: Array.isArray(data.taps) ? data.taps : [],
+          });
+          return;
+        }
+        if (data.type === 'online:start') {
+          sendToGame({ type: 'cp:net-start' });
+          return;
+        }
+        if (data.type === 'online:peer') {
+          setOnlinePeerPresent(true);
+          return;
+        }
+        if (data.type === 'online:peer-left') {
+          setOnlinePeerPresent(false);
+          sendToGame({ type: 'cp:net-error', message: 'Opponent disconnected.' });
+          return;
+        }
+        if (data.type === 'online:error') {
+          sendToGame({ type: 'cp:net-error', message: String(data.message || 'Online room error.') });
+        }
+      };
+      ws.onerror = () => {
+        sendToGame({ type: 'cp:net-error', message: 'Could not connect to the online room. Check the code and try again.' });
+      };
+  };
+  connectOnlineRef.current = connectOnline;
+
+
+  // In-game touch overlay for Mobile mode. Cartel War and other native-touch
+  // builds use their own controls; the rest get the bridge's in-game HUD so
+  // the site's standalone controller pad stays a Console-mode (phone remote) UI.
+  const touchHudConfig = useMemo(() => {
+    const captions = controls.padCaptions as Record<string, string> | undefined;
+    if (playMode === 'online') {
+      // Online on a touch device: the bridge HUD drives this player's side
+      // (player two's map for the guest), and the bridge relays its keys.
+      if (!coarsePointer) return null;
+      const base = onlineSlot === 2 && controls.playerTwo ? controls.playerTwo : controls;
+      return {
+        layout: 'gamepad' as const,
+        movement: base.movement,
+        keys: buttonKeyMap(base),
+        accent: '#FF3B4E',
+        buttons: base.buttons.map((button) => ({
+          id: button.id,
+          label: button.label,
+          code: button.code,
+          caption: captions?.[button.id] ?? '',
+        })),
+      };
+    }
+    if (controls.nativeTouch) return null;
+    return {
+      layout: controls.layout,
+      movement: controls.movement,
+      keys: buttonKeyMap(controls),
+      accent: '#35E6FF',
+      buttons: controls.buttons.map((button) => ({
+        id: button.id,
+        label: button.label,
+        code: button.code,
+        caption: captions?.[button.id] ?? '',
+      })),
+    };
+  }, [controls, playMode, onlineSlot, coarsePointer]);
+
+  useEffect(() => {
+    if (!session || !frameLoaded) return;
+    sendToGame({
+      type: 'cp:touch-hud',
+      config: (isMobile || playMode === 'online') && !splitMode ? touchHudConfig : null,
+    });
+  }, [frameLoaded, isMobile, playMode, sendToGame, session, splitMode, touchHudConfig]);
 
   useEffect(() => {
     if (!session) return;
@@ -242,10 +357,46 @@ export function Player() {
         }
         if (data.eventType === 'panic') setPlayError('The game reported an error.');
       }
+      if (data.type === 'cp:net-input') {
+        const ws = onlineWsRef.current;
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(
+            JSON.stringify({
+              type: 'online:input',
+              tick: Number(data.tick) || 0,
+              held: Array.isArray(data.held) ? data.held : [],
+              taps: Array.isArray(data.taps) ? data.taps : [],
+            }),
+          );
+        }
+      }
+      if (data.type === 'cp:net-ready') {
+        const ws = onlineWsRef.current;
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'online:ready' }));
+      }
+      if (data.type === 'cp:net-create') {
+        connectOnlineRef.current('create');
+      }
+      if (data.type === 'cp:net-join') {
+        connectOnlineRef.current('join', String(data.code || ''));
+      }
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
   }, [session]);
+
+  // Online lockstep: bridge posts cp:net-ready once, but the WS ref or handler can
+  // miss it during startup. Re-send ready while in an online room until the match starts.
+  useEffect(() => {
+    if (playMode !== 'online' || !session || !frameLoaded) return;
+    const sendReady = () => {
+      const ws = onlineWsRef.current;
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'online:ready' }));
+    };
+    sendReady();
+    const id = window.setInterval(sendReady, 1500);
+    return () => window.clearInterval(id);
+  }, [playMode, session, frameLoaded]);
 
   // Console mode: physical phone input arrives on the host page and is forwarded into
   // the isolated game origin through the injected bridge.
@@ -255,12 +406,18 @@ export function Player() {
       const input = (event as CustomEvent).detail as (GamepadInput & { slot?: number }) | null;
       if (!input || typeof input !== 'object') return;
       const slot = Number(input.slot) || 1;
+      // Same-screen two-phone play (e.g. a fighting game with a built-in local
+      // versus mode): phone 2 drives player two's keyboard map in the shared
+      // frame instead of duplicating player one.
+      const p2 = slot >= 2 && !splitRef.current ? controls.playerTwo : undefined;
       sendToGame(
         {
           type: 'cp:virtual-input',
-          input: { ...input, map: controls.movement, keys: buttonKeyMap(controls) },
+          input: p2
+            ? { ...input, map: p2.movement, keys: buttonKeyMap(p2) }
+            : { ...input, map: controls.movement, keys: buttonKeyMap(controls) },
         },
-        slot,
+        splitRef.current ? slot : undefined,
       );
     };
     const onTap = (event: Event) => {
@@ -334,6 +491,7 @@ export function Player() {
   // Clear the console's game context when leaving the player surface.
   useEffect(
     () => () => {
+      closeOnlineSocket();
       consoleSession.setGameContext(null);
       consoleSession.setCinema(false);
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
@@ -370,14 +528,19 @@ export function Player() {
   };
 
   const exit = () => {
+    closeOnlineSocket();
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     navigate(`/game/${slug}`);
   };
 
-  const frameSrc = session ? withOrigin(session.playUrl, cpToken) : '';
+  const frameSrc = session
+    ? playMode === 'online' && onlineSlot
+      ? cartelGameUrl(session.playUrl, cpToken, { cpSlot: String(onlineSlot), cpNet: '1' })
+      : withOrigin(session.playUrl, cpToken)
+    : '';
   const ratio = session?.aspectRatio ?? game?.aspectRatio ?? '16 / 9';
-  const isMobile = playMode === 'mobile';
   const isConsole = playMode === 'console';
+  const isOnline = playMode === 'online';
   const isFullscreen = fullscreen || consoleSession.cinema;
 
   if (gameError) {
@@ -399,13 +562,8 @@ export function Player() {
   if (!game) {
     return (
       <div className="player-page">
-        <div className="player-bar">
-          <div className="player-bar-title">
-            <strong>Loading game…</strong>
-          </div>
-        </div>
         <div className="player-stage">
-          <PageLoading label="Preparing the player" />
+          <PageLoading label="Loading Cartel Play" />
         </div>
       </div>
     );
@@ -477,9 +635,7 @@ export function Player() {
                 <span className="mode-copy">
                   {controls.nativeTouch
                     ? 'Built-in touch controls, tuned for this game.'
-                    : controls.layout === 'gamepad'
-                      ? 'Full on-screen gamepad, built for landscape.'
-                      : `On-screen ${controls.layout === 'dpad' ? 'pad' : 'stick'} and buttons, built for landscape.`}
+                    : 'In-game touch controls drawn over the game for your thumbs.'}
                 </span>
                 <span className="mode-keys">{controls.hints}</span>
                 <span className="mode-cta">{starting && playMode === 'mobile' ? 'Loading…' : 'Play with touch'}</span>
@@ -529,17 +685,24 @@ export function Player() {
   }
 
   return (
-    <div className={`player-page ${isMobile ? 'player-mobile' : ''} ${isConsole ? 'player-console' : ''} ${isFullscreen ? 'is-fullscreen' : ''}`}>
+    <div className={`player-page ${isMobile || (isOnline && coarsePointer) ? 'player-mobile' : ''} ${isConsole ? 'player-console' : ''} ${isFullscreen ? 'is-fullscreen' : ''}`}>
       <div className="player-bar">
         <div className="player-bar-title">
           <strong>{game.name}</strong>
           <span>
             {game.category.name}
             {mode === 'LOCAL_MULTIPLAYER' ? ' · Local multiplayer' : ''}
-            {isMobile ? ' · Touch' : isConsole ? ' · Console' : ''}
+            {isMobile ? ' · Touch' : isConsole ? ' · Console' : isOnline ? ' · Online 1v1' : ''}
           </span>
         </div>
         <div className="player-tools">
+          {isOnline && onlineCode ? (
+            <span className="console-pill">
+              <span className="console-pill-dot" />
+              Room {onlineCode} · Player {onlineSlot}
+              {onlinePeerPresent ? ' · Opponent in' : ''}
+            </span>
+          ) : null}
           {isConsole && consoleSession.session ? (
             <span className="console-pill">
               <span className="console-pill-dot" />
@@ -602,7 +765,7 @@ export function Player() {
                     {!splitLoaded[slot] ? (
                       <div className="player-split-wait">
                         <div className="spinner" />
-                        <span>Loading {game.name}…</span>
+                        <span style={{ color: '#d5cec2' }}>Loading {game.name}…</span>
                       </div>
                     ) : null}
                     <iframe
@@ -638,7 +801,8 @@ export function Player() {
                 <div className="player-loading">
                   <div>
                     <div className="spinner" />
-                    <p style={{ marginTop: 12 }}>Loading {game.name}…</p>
+                    <p className="eyebrow" style={{ marginTop: 16, color: '#d8ccb8' }}>Cartel Play</p>
+                    <p style={{ marginTop: 8, color: '#d5cec2' }}>Loading {game.name}…</p>
                   </div>
                 </div>
               ) : null}
@@ -671,16 +835,6 @@ export function Player() {
             </>
           )}
         </div>
-
-        {isMobile && !controls.nativeTouch ? (
-          <div className="mobile-controls" aria-label="Touch controls">
-            <TouchGamepad controls={controls} onInput={virtualInput} accent="#35E6FF" />
-            <div className="mobile-controls-hint">
-              <Icon name="touch" size={13} />
-              {controls.hints}
-            </div>
-          </div>
-        ) : null}
 
         {isFullscreen ? (
           <button type="button" className="fullscreen-exit" onClick={exitFullscreenView}>

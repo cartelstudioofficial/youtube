@@ -5,7 +5,7 @@ import { catalogueEvents, userEvents } from './events.js';
 import { loadUserFromSessionToken } from './auth.js';
 import { isAllowedOrigin } from './origins.js';
 import { handleHostSocket, handlePlayerSocket } from './rooms.js';
-import { handleConsoleHostSocket, handleConsolePhoneSocket } from './console.js';
+import { handleConsoleHostSocket, handleConsolePhoneSocket, handleOnlineSocket } from './console.js';
 import { verifyCartelWarToken } from './cartel-war-token.js';
 
 interface ClientMeta {
@@ -198,6 +198,18 @@ export function attachRealtime(server: Server): WebSocketServer {
       }
       registerUserSocket(user.id, ws);
       sendJson(ws, { type: 'user:ready', userId: user.id });
+      return;
+    }
+
+    if (role === 'online') {
+      const cookies = parseCookies(req.headers.cookie);
+      const token = cookies[config.sessionCookie];
+      const user = token ? await loadUserFromSessionToken(token) : null;
+      if (!user) {
+        ws.close(4003, 'unauthenticated');
+        return;
+      }
+      handleOnlineSocket(ws, url.searchParams.get('mode') ?? '', url.searchParams.get('code') ?? '', sendJson);
       return;
     }
 

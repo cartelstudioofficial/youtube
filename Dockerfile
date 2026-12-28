@@ -19,6 +19,8 @@ COPY --from=build /app/server/dist server/dist
 COPY --from=build /app/server/sdk server/sdk
 COPY --from=build /app/web/dist web/dist
 COPY storage storage
+COPY scripts/precompress-game-assets.mjs scripts/
+RUN node scripts/precompress-game-assets.mjs
 WORKDIR /app/server
 EXPOSE 5174 5175
 CMD ["node", "dist/index.js"]

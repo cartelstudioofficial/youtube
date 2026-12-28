@@ -13,6 +13,7 @@ import {
 } from '../lib/controllerPrefs';
 import { Icon } from '../components/Icons';
 import { Logo } from '../components/Logo';
+import { BrandLoading } from '../components/BrandLoading';
 
 interface Identity {
   token: string;
@@ -343,7 +344,7 @@ export function Remote() {
     return (
       <div className="remote-page">
         <div className="remote-wait">
-          <div className="spinner" />
+          <BrandLoading label={`Looking for console ${normalizedCode}`} />
           <p>Looking for console {normalizedCode}…</p>
         </div>
       </div>

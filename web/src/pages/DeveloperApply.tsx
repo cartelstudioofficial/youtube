@@ -13,7 +13,7 @@ export function DeveloperApply() {
 
   if (ready && user && hasRole(user, 'DEVELOPER', 'ADMIN', 'SUPER_ADMIN')) {
     return (
-      <div className="page">
+      <div className="page developer-apply-page">
         <div className="container" style={{ maxWidth: 700, paddingTop: 48 }}>
           <div className="panel" style={{ textAlign: 'center', padding: 40 }}>
             <h1 style={{ fontSize: 28 }}>Your studio is already open</h1>
@@ -52,7 +52,7 @@ export function DeveloperApply() {
   };
 
   return (
-    <div className="page">
+    <div className="page developer-apply-page">
       <div className="container" style={{ maxWidth: 860, paddingTop: 40 }}>
         <div className="auth-page" style={{ minHeight: 'auto', padding: 0, gridTemplateColumns: '1fr' }}>
           <div className="panel" style={{ padding: 32 }}>

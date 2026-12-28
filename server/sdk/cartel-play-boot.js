@@ -116,6 +116,26 @@
   }
 
   if (sessionMode) {
+    // Only CARTEL WAR ships its own sign-in screen that the branded plate must
+    // cover while the game boots. Every other build has its own preloader, so
+    // hand over to the game as soon as its DOM is ready instead of leaving the
+    // purple Cartel loader up for the whole asset download.
+    var isCartelWarUi = function () {
+      return Boolean(document.getElementById('login-screen') || document.getElementById('btn-login-guest'));
+    };
+    var handOverToGame = function () {
+      if (bootFailed || dismissed || isCartelWarUi()) return;
+      window.setTimeout(function () {
+        if (!bootFailed && !dismissed && !isCartelWarUi()) dismiss();
+      }, 900);
+    };
+    // This script is injected at the end of <body>, so every build's static
+    // markup is already parsed here. Non-Cartel-War builds can hand over to
+    // their own preloader straight away instead of waiting for their heavy
+    // module bundle to finish executing (which takes many seconds on a phone).
+    handOverToGame();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', handOverToGame);
+    window.addEventListener('load', handOverToGame);
     // With a Cartel Play session the branded plate stays up until the game's
     // title screen is actually painted, so the old game sign-in screen never
     // flashes on desktop, mobile or slow TV browsers.

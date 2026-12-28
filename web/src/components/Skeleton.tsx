@@ -1,3 +1,5 @@
+import { BrandLoading } from './BrandLoading';
+
 export function CardSkeleton() {
   return (
     <div className="skel-card" aria-hidden="true">
@@ -11,32 +13,16 @@ export function CardSkeleton() {
 }
 
 export function GridSkeleton({ count = 8 }: { count?: number }) {
-  return (
-    <div className="game-grid" aria-hidden="true">
-      {Array.from({ length: count }, (_, index) => (
-        <CardSkeleton key={index} />
-      ))}
-    </div>
-  );
+  void count;
+  return <BrandLoading className="catalogue-brand-loading" label="Loading games" />;
 }
 
 export function RailSkeleton() {
-  return (
-    <div className="rail-track" aria-hidden="true">
-      {Array.from({ length: 6 }, (_, index) => (
-        <CardSkeleton key={index} />
-      ))}
-    </div>
-  );
+  return <BrandLoading className="catalogue-brand-loading" label="Loading games" />;
 }
 
 export function PageLoading({ label = 'Loading' }: { label?: string }) {
-  return (
-    <div className="page-loading">
-      <div className="spinner" />
-      <span>{label}…</span>
-    </div>
-  );
+  return <BrandLoading className="page-loading" label={label} />;
 }
 
 export function ErrorState({
