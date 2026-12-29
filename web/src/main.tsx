@@ -8,6 +8,17 @@ import { ConsoleManagerProvider } from './context/ConsoleContext';
 import { initFirebase } from './lib/firebase';
 import './styles.css';
 
+// Apply the persisted theme before React renders (inline scripts in index.html are blocked by CSP).
+try {
+  const stored = localStorage.getItem('theme');
+  const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+  const theme = stored || (prefersLight ? 'light' : 'dark');
+  document.documentElement.classList.toggle('light', theme === 'light');
+  document.documentElement.classList.toggle('dark', theme !== 'light');
+} catch {
+  document.documentElement.classList.add('dark');
+}
+
 initFirebase();
 
 const root = document.getElementById('root');
