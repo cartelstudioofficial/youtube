@@ -6,6 +6,41 @@ import { Icon } from './Icons';
 import { NotificationBell } from './NotificationBell';
 import { OnlineBadge } from './OnlineBadge';
 
+function ThemeToggle() {
+  const [light, setLight] = useState(() => {
+    try {
+      return document.documentElement.classList.contains('light');
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleTheme = () => {
+    const next = !light;
+    try {
+      window.localStorage.setItem('theme', next ? 'light' : 'dark');
+    } catch {
+      // storage may be unavailable; the class toggle still works
+    }
+    document.documentElement.classList.toggle('light', next);
+    document.documentElement.classList.toggle('dark', !next);
+    setLight(next);
+  };
+
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label={light ? 'Switch to dark mode' : 'Switch to light mode'}
+      aria-pressed={light}
+      title={light ? 'Switch to dark mode' : 'Switch to light mode'}
+      onClick={toggleTheme}
+    >
+      <Icon name={light ? 'moon' : 'sun'} size={17} />
+    </button>
+  );
+}
+
 function AccountMenu() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
@@ -171,6 +206,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </form>
           <div className="header-actions">
+            <ThemeToggle />
             <OnlineBadge />
             <Link to="/developer" className="btn btn-secondary btn-sm desktop-only">
               Submit a game

@@ -39,7 +39,9 @@ export type IconName =
   | 'eye'
   | 'keyboard'
   | 'touch'
-  | 'download';
+  | 'download'
+  | 'sun'
+  | 'moon';
 
 const paths: Record<IconName, string> = {
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35',
@@ -81,6 +83,8 @@ const paths: Record<IconName, string> = {
   keyboard: 'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1ZM7 10h.01M11 10h.01M15 10h.01M18 10h.01M8 14h8',
   touch: 'M9 11V6a3 3 0 0 1 6 0v5M9 11V9a1.5 1.5 0 0 0-3 0v5a7 7 0 0 0 7 7h1a2 2 0 0 0 2-2v-4.5a1.5 1.5 0 0 0-3 0V13',
   download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+  sun: 'M12 3v2M12 19v2M4 12h2M20 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6l-1.4 1.4M7 17l-1.4 1.4',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8',
 };
 
 interface IconProps extends SVGProps<SVGSVGElement> {
